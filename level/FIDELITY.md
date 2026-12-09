@@ -1196,3 +1196,23 @@ root = App(proj0(App(App(Nat.brecOn.go, lam), lit3) ...), App(Nat.succ, Nat.zero
 ### 涓嬩竴杞?
 鍚堟垚琛ㄧ己灏戙€屽ぇ body + proj / PProd銆嶇殑 def锛堢湡瀹炵幆澧冩湁 Nat.below / Nat.brecOn.go / Nat.add._f锛夈€?缁欏悎鎴愯鏂欏姞涓€涓?`defA = fun x => PProd.fst (PProd.mk x lit)` 褰㈡€佺殑琛ㄩ」涓庡搴旂敤渚嬶紝
 鍏堣鍚堟垚璇枡澶嶇幇鍚岀被澶遍厤锛屽啀淇?delta/proj 鐨勭湡瀹炶涔夈€?
+
+## 57. 鏂板 rec5锛坣M=1, nm=2, majorIdx=3锛屾ā浠跨湡瀹?Nat.rec锛変笌澶辫触澶嶇幇
+
+鐪熷疄 Nat.rec 鏈?**1 涓姩鏈?+ 2 涓鍓嶆彁**锛岃€屾鍓嶅悎鎴?rec锛圧(10)/R(20)锛夐兘鏄?0 鍔ㄦ満 0 娆″墠鎻愶紝
+鎵€浠?iota 鐨勫姩鏈?娆″墠鎻愯矾寰勪粠鏈鍚堟垚璇枡瑕嗙洊銆?
+鏈疆缁欏悎鎴愯〃鍔犲叆锛?
+- ctor 21锛坣params=0, 绫讳技 Nat.zero锛夈€乧tor 22锛坣params=0, 绫讳技 Nat.succ锛?- rec 5锛歯params=0, nmotives=1, nminors=2, majorIdx=3
+- 瑙勫垯锛歝tor21(nfields=0) rhs=`lam M, lam mz, lam ms => mz`锛沜tor22(nfields=1) rhs=`lam M, lam mz, lam ms, lam f0 => ms f0`
+- REF 渚у搴旈€氱敤 iota 鏀寔
+
+### 澶嶇幇缁撴灉锛坰hape 34鈥?7 澶辫触锛?
+```
+34: ((5 3) 4) 8 21        -> asm 涓嶅綊绾︼紱REF 寰?4
+35: ((5 3) 4) 8 (22 9)   -> asm 涓嶅綊绾︼紱REF 寰?(8 9)
+```
+
+鍗?**asm 鐨?iota 瀵?rec5 瀹屽叏娌¤Е鍙?*锛堣緭鍑轰粛鏄緭鍏ワ級銆傚凡鎺掗櫎锛歳ec/ctor 閾俱€佽鍒欓摼銆?浠ュ強鍏堝墠 rec5 鑺傜偣琚?def50/60 瑕嗙洊鐨?bug锛堝凡淇?`pos = rec5 + 64`锛夈€?
+### 涓嬩竴杞?
+缁?ShapeTest 鍔犺鏁板櫒杈撳嚭锛坮ecHits / bodyHits / iotaMiss2 / stepKind锛夛紝
+纭 asm 鏄湪 findRec銆乵ajor 瑙ｆ瀽銆佽繕鏄?arity 瀹堝崼澶勮繑鍥?nocopy銆?

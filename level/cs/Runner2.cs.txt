@@ -128,7 +128,26 @@ public static class REF {
         for (int k = 0; k < sp.Count - 1; k++) r = E.App(r, sp[k]);
         return r;
       }
+      if (h.Tag == 4 && h.A == 50 && sp.Count >= 3) { kind = 1; return E.App(E.App(sp[0], sp[1]), E.Lit(5)); }
+      if (h.Tag == 4 && h.A == 60 && sp.Count >= 2) { kind = 1; return E.Lit(7); }
       // 逐字镜像 asm iota（守卫、取参顺序、extras）
+      if (h.Tag == 4 && h.A == 5) {
+        int rn5 = 1, rm5 = 2, mj5 = 3, argN5 = sp.Count - 1;
+        if (argN5 > mj5) {
+          E maj5 = sp[mj5];
+          var ms5 = Spine(maj5);
+          E c5 = ms5[ms5.Count - 1];
+          if (c5.Tag == 4 && (c5.A == 21 || c5.A == 22)) {
+            int cp5 = 0, nf5 = c5.A == 21 ? 0 : 1;
+            if (cp5 + nf5 == ms5.Count - 1 && argN5 >= cp5 + rn5 + rm5 + 1) {
+              E res5 = c5.A == 21 ? sp[cp5 + rn5] : E.App(sp[cp5 + rn5 + rm5], sp[cp5 + rn5 + rm5 + 1]);
+              for (int q = mj5 + 1; q < argN5; q++) res5 = E.App(res5, sp[q]);
+              kind = 2;
+              return res5;
+            }
+          }
+        }
+      }
       if (h.Tag == 4 && (h.A == 10 || h.A == 20)) {
         int recName = (int)h.A;
         int nM = recName == 10 ? 0 : 1, nm = recName == 10 ? 0 : 1;
@@ -169,6 +188,7 @@ public static class REF {
       int np = -1;
       if (c.Tag == 4 && c.A == 20) np = 2;
       else if (c.Tag == 4 && c.A == 30) np = 1;
+      else if (c.Tag == 4 && c.A == 40) np = 1;
       if (np >= 0) {
         int idx = np + (int)e.B;
         if (idx < ss.Count - 1) { kind = 3; return ss[idx]; }
@@ -306,14 +326,25 @@ public static class Runner {
     int ctor3 = pos; pos = ENC.Node(d, pos, 52, 40, 1, 0);
     int ctor2 = pos; pos = ENC.Node(d, pos, 52, 30, 1, ctor3);
     int ctor1 = pos; pos = ENC.Node(d, pos, 52, 20, 2, ctor2);
+    int ctorZ = pos; pos = ENC.Node(d, pos, 52, 21, 0, 0);
+    int ctorS = pos; pos = ENC.Node(d, pos, 52, 22, 0, 0);
+    SetQ(d, ctor3 + 24, ctorZ);
+    SetQ(d, ctorZ + 24, ctorS);
     // 与 Lean 内核一致：rule rhs 是 lambda 包裹的（binder 顺序 params, motives, minors, fields）
     E t = E.Const(3);
     int rhs1; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.App(E.Bvar(1), E.Bvar(0)))))), out rhs1);
     int rhs2; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Bvar(0))), out rhs2);
     int rhsB; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.App(E.App(E.Bvar(2), E.Bvar(1)), E.Bvar(0))))))), out rhsB);
+    int ruleZ = pos; pos += 40;
+    int ruleS = pos; pos += 40;
     int rule2 = pos; pos += 40;
     int rule1 = pos; pos += 40;
     int ruleB = pos; pos += 40;
+    int rhsZ, rhsS;
+    ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Bvar(1)))), out rhsZ);
+    ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.App(E.Bvar(1), E.Bvar(0)))))), out rhsS);
+    ENC.Node(d, ruleZ, 51, 21, 0, rhsZ); SetQ(d, ruleZ + 32, ruleS);
+    ENC.Node(d, ruleS, 51, 22, 1, rhsS); SetQ(d, ruleS + 32, 0);
     ENC.Node(d, rule2, 51, 30, 1, rhs2); SetQ(d, rule2 + 32, 0);
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
     ENC.Node(d, ruleB, 51, 40, 2, rhsB); SetQ(d, ruleB + 32, 0);
@@ -325,8 +356,40 @@ public static class Runner {
     SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
     SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
     SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, recB);
-    pos = rec + 64;
+    int rec5 = pos; pos += 64;
+    SetQ(d, rec5 + 0, 50); SetQ(d, rec5 + 8, 5); SetQ(d, rec5 + 16, 0);
+    SetQ(d, rec5 + 24, 1); SetQ(d, rec5 + 32, 2); SetQ(d, rec5 + 40, 3);
+    SetQ(d, rec5 + 48, ruleZ); SetQ(d, rec5 + 56, 0);
+    SetQ(d, recB + 56, rec5);
+    pos = rec5 + 64;
+    // def 50: fun x y => (x y) 5       —— 测试 delta 的「多参 lambda body + 参数重建 + beta」
+    int t1, t2, t3, b1, b0, app1, lit5r, lam1, lam2;
+    ENC.Encode(d, ref pos, E.Const(3), out t1);
+    ENC.Encode(d, ref pos, E.Bvar(1), out b1);
+    ENC.Encode(d, ref pos, E.Bvar(0), out b0);
+    app1 = pos; pos = ENC.Node(d, pos, 5, b1, b0, 0);
+    ENC.Encode(d, ref pos, E.Lit(5), out lit5r);
+    int app2 = pos; pos = ENC.Node(d, pos, 5, app1, lit5r, 0);
+    lam1 = pos; pos = ENC.Node(d, pos, 6, t1, app2, 0);
+    ENC.Encode(d, ref pos, E.Const(3), out t2);
+    lam2 = pos; pos = ENC.Node(d, pos, 6, t2, lam1, 0);
+    // def 60: fun x => proj0 ((c40 x) 7 8)   —— 测试 delta + proj 于 ctor
+    ENC.Encode(d, ref pos, E.Const(3), out t3);
+    int x0; ENC.Encode(d, ref pos, E.Bvar(0), out x0);
+    int c40r; ENC.Encode(d, ref pos, E.Const(40), out c40r);
+    int s1 = pos; pos = ENC.Node(d, pos, 5, c40r, x0, 0);
+    int s7; ENC.Encode(d, ref pos, E.Lit(7), out s7);
+    int s2 = pos; pos = ENC.Node(d, pos, 5, s1, s7, 0);
+    int s8; ENC.Encode(d, ref pos, E.Lit(8), out s8);
+    int s3 = pos; pos = ENC.Node(d, pos, 5, s2, s8, 0);
+    int prj = pos; pos = ENC.Node(d, pos, 11, 40, 0, s3);
+    int lamB = pos; pos = ENC.Node(d, pos, 6, t3, prj, 0);
+    // def 节点：tag40, +8 name, +16 root, +24 next
+    int defB = pos; pos = ENC.Node(d, pos, 40, 60, lamB, 0);
+    int defA = pos; pos = ENC.Node(d, pos, 40, 50, lam2, defB);
     pos = ENC.Node(d, pos, 60, body, ctor1, rec);
+    // 首个 def（name=1）的 next 指向 defA
+    SetQ(d, body + 24, defA);
     return pos;
   }
   static byte[] Build(E e, out int root) {
@@ -1205,6 +1268,14 @@ public static class Runner {
       E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(2), E.Bvar(1)))),
       E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(3), E.Bvar(2)))),
       E.App(E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.App(E.Bvar(0), E.Bvar(2))), E.Lit(9)),
+      E.App(E.App(E.Const(50), E.Lit(1)), E.Lit(2)),
+      E.App(E.Const(60), E.Lit(9)),
+      E.App(E.Const(60), E.App(E.App(E.Const(50), E.Lit(1)), E.Lit(2))),
+      E.App(E.Const(60), E.App(E.App(E.Const(50), E.Lit(3)), E.Lit(4))),
+      E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.Const(21)),
+      E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.App(E.Const(22), E.Lit(9))),
+      E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Const(21)),
+      E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.App(E.Const(22), E.Lit(2))),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {
