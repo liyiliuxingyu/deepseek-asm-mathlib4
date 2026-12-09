@@ -1431,6 +1431,7 @@ l_exprIotaBaT:
 .iro_cp_extra_done:
         mov     [rel argN], rdi
         mov     [rel dbgC], rdi
+        mov     [rel brPtr], rdi
         lea     rax, [rel iotaFinal]
         mov     [rel argBase], rax
         ; ---- kernel 风格：先拷 rhs（lambda 包裹），再依次拼 App（跳过 major）----
@@ -1447,8 +1448,6 @@ l_exprIotaBaT:
         call    copyNode
         mov     [rel brAcc], rax
         mov     qword [rel brK], 0
-        mov     rcx, [rel dbgC]
-        mov     [rel brPtr], rcx
         ; majorPos = nparams + nmotives + nminors + nfields
         mov     rax, [rel lzNparams]
         add     rax, [rel lzNMotives]

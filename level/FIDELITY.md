@@ -833,3 +833,20 @@ fuel=2 鐨勬湡鏈涳細鏍规槸 App锛宻pine 澶存槸 const c10锛坮ec R(1
 ### 涓嬩竴杞?
 鎶婂悇涓昏矾寰勶紙proj/beta/iota/deep-delta锛夊叆鍙ｅ啓鍒板叏灞€ phase 璁℃暟鍣ㄥ苟鍦ㄥ穿婧冨墠涓嶆柇钀界洏
 锛堟垨鐢ㄣ€岀鐢ㄦ煇涓€鍒嗘敮銆嶇殑浜屽垎娉曪級瀹氫綅宕╂簝鍙戠敓鐨勫叿浣撹矾寰勩€?
+
+## 37. 宕╂簝鏍瑰洜锛歩ota 閲岀敤浜?dbgC 淇濆瓨鍙傛暟鎬绘暟锛屼絾 copyNode 浼氳鐩?dbgC
+
+浜屽垎娉曠‘璁ゅ穿婧冩潵鑷柊 iota锛堢鐢?iota 鍚?n=20 涓嶅穿锛夈€傝繘涓€姝ユ鏌ュ彂鐜帮細
+
+- 鏂?iota 鎶娿€屽弬鏁版€绘暟銆嶅瓨鍒?`dbgC`锛岀劧鍚庡啀璋冪敤 `copyNode` 鎷疯礉 rhs锛?- `copyNode` 鐨?bvar args 鍒嗘敮浼氬啓 `dbgA/dbgB/dbgC` 璋冭瘯鍏ㄥ眬 鈫?**dbgC 琚鐩?*锛?- 鍚庣画 `brPtr`锛堝惊鐜笂鐣岋級鍙栧埌鍨冨溇鍊?鈫?璇?`iotaFinal[garbage]` 鈫?copyNode(闈炴硶鎸囬拡) 鈫?宕╂簝銆?
+淇锛氬湪 copyNode 涔嬪墠灏辨妸鎬绘暟瀛樿繘 `brPtr`锛坈opyNode 涓嶇 brPtr锛夛紝骞跺垹鎺変粠 dbgC 璇诲彇鐨勯偅琛屻€?
+### 淇鍚?
+```
+Go n=9 / 50 / 200 鍧囦笉鍐嶅穿婧冿紙seed 12345锛?ShapeTest 17/17 閫氳繃
+case8 鍙樻垚鏅€氬け閰嶏細
+  got: len=224 tags=20,10,31,4,9,5,5
+  exp: len=192 tags=9,9,5,31,4,5  ((7 71) c3)
+```
+
+### 涓嬩竴杞?
+瀵?case8 鍋氶€?fuel 杩借釜锛岀湅鏂?iota 鐢熸垚鐨?`App(rhs-lambda, args)` 涓轰粈涔堟病鏈夊湪鍚庣画 beta 姝ラ閲岃瀹屽叏娑堝寲銆?

@@ -986,6 +986,35 @@ public static class Runner {
     return sb.ToString();
   }
 
+  public static E CrashTree() {
+    E nil0 = E.NilL(); E zeroL = E.LvZero();
+    E c1a = E.ConstL(1, E.NilL()), c1b = E.ConstL(1, E.NilL()), c1c = E.ConstL(1, E.NilL()), c1d = E.ConstL(1, E.NilL());
+    E c10 = E.ConstL(10, E.NilL()), c20 = E.ConstL(20, E.NilL()), c3 = E.ConstL(3, E.NilL());
+    E sort0 = E.Sort(E.LvZero());
+    E left = E.App(E.App(c10, E.App(c1a, E.Lit(60))), sort0);
+    E a = E.App(c20, E.App(c1b, E.Lit(60)));
+    E b = E.App(E.App(c1c, E.Lit(71)), c3);
+    E right = E.App(E.App(a, b), c3);
+    return E.App(left, right);
+  }
+  public static string CrashTrace(byte[] blob, int whnfOff, int rootOff, int byteOff, int maxFuel, string prog) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    E e = CrashTree();
+    System.IO.File.WriteAllText(prog, "expr: " + Show(e) + "\n");
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    for (int fuel = 1; fuel <= maxFuel; fuel++) {
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      long r3 = (long)(rf(1) >> 1);
+      System.IO.File.AppendAllText(prog, "fuel=" + fuel + " len=" + len + " root=" + r3 + "\n");
+    }
+    Marshal.FreeHGlobal(o);
+    return "ok";
+  }
+
   public static string GoCaseTrace(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index, int maxFuel, string prog) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
     GEN.Seed(seed);
