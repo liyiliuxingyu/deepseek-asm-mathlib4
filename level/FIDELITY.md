@@ -1026,3 +1026,20 @@ G352: bvar1   vs  E352: bvar2
 ### 涓嬩竴杞?
 鍦?GoCaseTrace 涓悓鏃惰緭鍑?**REF 鏍戞寜 fuel 鐨勮妭鐐硅〃**锛堢敤 ENC 缂栫爜鍚?dump锛夛紝
 涓?asm 鐨勮妭鐐硅〃閫?fuel 瀵规瘮锛屾壘鍒扮涓€涓嚭鐜?bvar 鍋忕Щ鐨?step锛屽啀閽堝璇?step 鐨勭被鍨?锛坺eta / betaRev / delta锛夊仛瀹氬悜淇銆?
+
+## 48. 閫?fuel 鏍?dump锛坅sm vs ref锛夐攣瀹氬樊寮傚舰鎬?
+鏂板 `DecodeTree`锛堟妸 asm 杈撳嚭瀛楄妭杩樺師鎴?E 鏍戯級涓庨€?fuel 鐨?asmDump/refDump 杈撳嚭銆?seed42 case2 鐨勭粨鏋滐細
+
+```
+fuel=1
+asm: (app (app (app (app lam4 ...) (app c20 (lam c0 sort))) (app c20 sort)) letE) sort
+ref: (app letE sort)          <- ref 涓€姝ュ畬鎴?4 鍙?betaRev
+
+fuel=2
+asm: (app (let c0 ...(app (app c30 v0) lit0)... (app (app (app (app c20 v1) c3) c3) v0)) sort)
+ref: (app (let c0 ...(app (app c30 v1) lit0)... (app (app (app (app c20 v2) c3) c3) v0)) sort)
+```
+
+鍗虫渶缁堢粨鏋勭浉鍚岋紝浣?asm 鎶?letE 鍐呴儴鐨勮嚜鐢卞彉閲?**v1鈫抳0銆乿2鈫抳1**锛堟暣浣撳噺涓€锛夛紝ref 鏈噺銆?璇存槑 asm 鍦ㄦ妸 `letE` 浣滀负鏇挎崲瀹炲弬鎼繍鐨勮繃绋嬩腑锛?*鍦ㄦ煇涓?depth>0 鐨勪笂涓嬫枃閲岀敤 subst 妯″紡鎷疯礉浜嗗畠**锛?瀵艰嚧鑷敱鍙橀噺琚鍑?1锛堣€?ref 鏄湪 depth 0 瀹屾垚鏇挎崲锛夈€?
+### 涓嬩竴杞?
+鍦?betaRev 鐨勬瘡娆?strip 鍓嶈褰?(brK, substDepth, subst 鏄惁闈為浂)锛岀‘璁?letE 琚惉杩愭椂鐨?depth锛?蹇呰鏃舵妸銆屽疄鍙傛嫹璐濄€嶈矾寰勭殑 substDepth 寮哄埗褰掗浂锛堜笌 subst 褰掗浂閰嶅锛夈€?

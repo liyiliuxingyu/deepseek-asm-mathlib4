@@ -1052,6 +1052,20 @@ public static class Runner {
     return "iota args: " + sb + " | rel: " + sb2;
   }
 
+  public static E DecodeTree(byte[] d, int off) {
+    long tag = Rd8(d, off);
+    if (tag == 1) return E.Bvar(Rd8(d, off + 8));
+    if (tag == 4) return E.Const(Rd8(d, off + 8));
+    if (tag == 9) return E.Lit(Rd8(d, off + 8));
+    if (tag == 10) return E.Sort(E.LvZero());
+    if (tag == 5) return E.App(DecodeTree(d, (int)Rd8(d, off + 8)), DecodeTree(d, (int)Rd8(d, off + 16)));
+    if (tag == 6) return E.Lam(DecodeTree(d, (int)Rd8(d, off + 8)), DecodeTree(d, (int)Rd8(d, off + 16)));
+    if (tag == 7) { var x = new E(7); x.Kids = new E[] { DecodeTree(d, (int)Rd8(d, off + 8)), DecodeTree(d, (int)Rd8(d, off + 16)) }; return x; }
+    if (tag == 8) { var x = new E(8); x.Kids = new E[] { DecodeTree(d, (int)Rd8(d, off + 8)), DecodeTree(d, (int)Rd8(d, off + 16)), DecodeTree(d, (int)Rd8(d, off + 24)) }; return x; }
+    if (tag == 11) return E.Proj(Rd8(d, off + 16), DecodeTree(d, (int)Rd8(d, off + 24)));
+    var y = new E((int)tag); return y;
+  }
+
   public static string GoCaseTrace(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index, int maxFuel, string prog) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
     GEN.Seed(seed);
@@ -1069,6 +1083,11 @@ public static class Runner {
       for (int t = 0; t < (int)len && t < 20 * 32; t += 32) ts.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
       System.IO.File.AppendAllText(prog, "fuel=" + fuel + " len=" + len + " root=" + r3 + " tags=" + ts + "\n");
       System.IO.File.AppendAllText(prog, "   ref(" + fuel + ") tags=" + Tags(REF.Whnf(e, fuel)) + "\n");
+      byte[] asmTree = new byte[len];
+      for (int k = 0; k < (int)len; k++) asmTree[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+      long rootNow = (long)(rf(1) >> 1);
+      System.IO.File.AppendAllText(prog, "   asmDump(" + fuel + ")=" + DumpE(DecodeTree(asmTree, (int)rootNow)) + "\n");
+      System.IO.File.AppendAllText(prog, "   refDump(" + fuel + ")=" + DumpE(REF.Whnf(e, fuel)) + "\n");
       byte[] ob = new byte[len];
       for (int k = 0; k < (int)len; k++) ob[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
       for (int t = 0; t + 32 <= (int)len && t < 30 * 32; t += 32)
