@@ -631,3 +631,26 @@ step3 在同一棵树上 nocopy（nc=1）后停止 → 最终 224。
 
 在 betaT 的 `.app_lam` 里临时把 `[r12]`（fn tag）、`[r12+16]`（body）记录到 ring 的空闲槽；
 确认读取到的 fn 节点是否正确（尤其 fn 的 type/body 偏移是否指向本缓冲）。
+
+## 27. betaRev 宸茶繘鍏ワ紝鎸囬拡姝ｇ‘锛屼絾杈撳嚭绛変环浜?copyNode(lam) 鑰岄潪 copyNode(body)
+
+鍦?.beta_head / .br_cp_done / .app_lam 涓夊鎻掓々锛坉bgF1..4锛夛紝闅旂澶嶇幇锛圫tep2Test 鐨?isolated fuel=1锛屾爲鍦ㄦ柊瀵硅薄閲岋級寰楀埌锛?
+```
+markerHead=1   -> .beta_head 杩涘叆
+markerCp=2     -> .br_cp_done 杩涘叆
+rcx(abs)  = base+64     (body = bvar0)
+subst(abs)= base+224    (arg  = lam)
+```
+
+鍗冲彇鍒扮殑 body/subst 瀹屽叏姝ｇ‘锛屼絾鏈€缁堣緭鍑哄嵈鏄?7 涓妭鐐广€佺瓑浠蜂簬
+`copyNode(lam96, subst=arg)`锛堝灞?lam 鐨勭被鍨嬩篃琚嫹璐濓級锛?
+```
+p0 nil, p32 const, p64 nil, p96 const, p128 bvar, p160 lam(type=p96,body=p128)
+p192 lam(type=p32, body=p160)
+```
+
+杩欎笌銆宑opyNode 鏀跺埌鐨勬槸 lam 鑺傜偣锛?6锛夎€屼笉鏄?body锛?4锛夈€嶅畬鍏ㄤ竴鑷达紝
+浣?dbgF1 鏄庢槑璁板綍鐨勬槸 64銆傝鏄庣湡姝ｆ墽琛岀殑 copyNode 璋冪敤涓嶆槸杩欎竴澶勶紙鎴?rcx 鍦?call 鍓嶈鏀癸級銆?
+### 涓嬩竴杞?
+鍦?copyNode 鍏ュ彛澶勬彃妗╋紙璁板綍鍓?6 娆＄殑 rcx-ibase / rcx-obase銆佽妭鐐?tag锛夛紝
+鎶?betaRev 杩欎竴姝ラ鍐呭疄闄呮嫹璐濈殑鑺傜偣搴忓垪鎵撳嚭鏉ワ紝鍗冲彲纭畾鏄皝鍦ㄦ嫹璐?lam 鑺傜偣銆?

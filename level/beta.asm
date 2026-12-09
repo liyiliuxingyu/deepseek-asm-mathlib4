@@ -37,6 +37,10 @@ deepEnter: resq 1
 recLookups: resq 1
 recFound: resq 1
 ncBeta: resq 1
+dbgF1: resq 1
+dbgF2: resq 1
+dbgF3: resq 1
+dbgF4: resq 1
 ncProj: resq 1
 iotaMiss2: resq 1
 curBase: resq 1
@@ -1866,6 +1870,7 @@ l_exprStepBaT:
         jmp     .out
 .beta_head:
         ; 多参数/嵌套 lambda 的 betaRev（对齐 Lean 的 Expr.betaRev）
+        mov     qword [rel dbgF3], 1
         cmp     qword [r13], 5
         jne     .beta
         mov     rax, [rel spineN]
@@ -1892,6 +1897,7 @@ l_exprStepBaT:
         jmp     .br_cp
 .br_cp_done:
         ; r = copy(body(headLam), subst=arg0)
+        mov     qword [rel dbgF4], 2
         mov     [rel curBase], r14
         mov     rcx, [r12+16]
         add     rcx, r14
@@ -1899,6 +1905,8 @@ l_exprStepBaT:
         mov     r11, [r11]
         add     r11, r14
         mov     [rel subst], r11
+        mov     [rel dbgF1], rcx
+        mov     [rel dbgF2], r11
         call    copyNode
         mov     qword [rel subst], 0
         mov     [rel brAcc], rax
@@ -2242,6 +2250,22 @@ l_ncBetaV:
         mov     rax, [rel ncBeta]
         lea     rax, [rax*2+1]
         ret
+l_dbgF1V:
+        mov     rax, [rel dbgF1]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgF2V:
+        mov     rax, [rel dbgF2]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgF3V:
+        mov     rax, [rel dbgF3]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgF4V:
+        mov     rax, [rel dbgF4]
+        lea     rax, [rax*2+1]
+        ret
 l_ncProjV:
         mov     rax, [rel ncProj]
         lea     rax, [rax*2+1]
@@ -2382,6 +2406,13 @@ l_exprBetaBaT:
         jmp     .done
 .app_lam:
         mov     qword [rel stepKind], 4
+        mov     [rel dbgF1], r12
+        mov     rax, [r12]
+        mov     [rel dbgF2], rax
+        mov     rax, [r12+16]
+        mov     [rel dbgF3], rax
+        mov     rax, [rbx+16]
+        mov     [rel dbgF4], rax
         mov     r13, [r12+16]
         add     r13, r14                ; body
         mov     rcx, [rbx+16]

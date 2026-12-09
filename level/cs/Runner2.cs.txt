@@ -232,6 +232,8 @@ public static class Runner {
   public delegate ulong Fn4(IntPtr obj, ulong off, ulong tbl, ulong fuel);
   public delegate ulong Fn1(ulong x);
   static Fn4 fn; static Fn1 rf; static Fn1 bf; static Fn1 nf;
+  public static int[] DbgOffs;
+  public static long whnfDataBase;
   public delegate ulong Fn3(IntPtr obj, ulong off, ulong tbl);
   static Fn3 stepFn; static Fn1 bb; static Fn4 deq; static Fn4 deqLazy; static Fn4 deqLazy2; static Fn1 pOk, pNoTag, pNoSpine, pOob;
   static IntPtr obj;
@@ -1016,6 +1018,14 @@ public static class Runner {
     byte[] out3 = new byte[len3];
     for (int k = 0; k < (int)len3; k++) out3[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
     sb.AppendLine("whnf3: len=" + len3 + " root=" + root3);
+    {
+      int[] dbgOffs = DbgOffs;
+      if (dbgOffs != null && dbgOffs.Length >= 4) {
+        Fn1 g1 = P2(codeBase, dbgOffs[0]); Fn1 g2 = P2(codeBase, dbgOffs[1]);
+        Fn1 g3 = P2(codeBase, dbgOffs[2]); Fn1 g4 = P2(codeBase, dbgOffs[3]);
+        sb.AppendLine("  betaT: fnAbs=" + ((long)(g1(1) >> 1) - (long)whnfDataBase) + " fnTag=" + (long)(g2(1) >> 1) + " bodyOff=" + (long)(g3(1) >> 1) + " argOff=" + (long)(g4(1) >> 1));
+      }
+    }
     for (int t = 0; t + 32 <= (int)len3; t += 32)
       sb.AppendLine("  p" + t + ": tag=" + Rd8(out3, t) + " a=" + Rd8(out3, t + 8) + " b=" + Rd8(out3, t + 16) + " c=" + Rd8(out3, t + 24));
     // 第二对象：原对象 + 输出树副本（表偏移不变）
@@ -1030,6 +1040,11 @@ public static class Runner {
       var got = new StringBuilder();
       for (int t = 0; t < (int)ln && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
       sb.AppendLine("isolated fuel=" + fuel + ": len=" + ln + " tags=" + got);
+      if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 4) {
+        Fn1 h1 = P2(codeBase, DbgOffs[0]); Fn1 h2 = P2(codeBase, DbgOffs[1]);
+        Fn1 h3 = P2(codeBase, DbgOffs[2]); Fn1 h4 = P2(codeBase, DbgOffs[3]);
+        sb.AppendLine("   iso dbg: rcx(abs)=" + (long)(h1(1) >> 1) + " subst(abs)=" + (long)(h2(1) >> 1) + " markerHead=" + (long)(h3(1) >> 1) + " markerCp=" + (long)(h4(1) >> 1));
+      }
     }
     E r2 = REF.Whnf(e, 2);
     E r3 = REF.Whnf(e, 3);
