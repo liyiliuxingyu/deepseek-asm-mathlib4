@@ -940,3 +940,27 @@ seed12345 n=9 鍏ㄩ儴閫氳繃锛坈ase8 淇 鉁擄級
 ### 涓嬩竴杞?
 閽堝璇?letE 鐢ㄤ緥鏋勯€犳渶灏忓舰鐘舵祴璇曪紙let 鍊?+ 鍐呴儴 lambda 寮曠敤 let 鍙橀噺锛夛紝
 瀵圭収 asm 涓?REF 鐨?bvar 涓嬫爣锛屼慨姝?depth 璇箟锛堟€€鐤戯細绫诲瀷鍩熸槸鍚︿篃搴?depth+1锛?鎴?argN 璺緞涓嶅簲鍋?depth 鍋忕Щ锛夈€?
+
+## 43. 鐢ㄦ渶灏忓舰鐘舵祴璇曞鐜?bvar 涓嬫爣闂
+
+鏂板 5 涓?zeta(let) 褰㈢姸鐢ㄤ緥锛?1鈥?5锛夛細
+
+```
+21: Let(c0, val=App(c1,4), App(Bvar0, 2))                    OK
+22: Let(c0, val=App(c1,4), App(Lam(c0,Bvar0), Bvar0))       OK
+23: Let(c0, val=App(c1,4), Lam(c0, App(Bvar1, Bvar0)))      FAIL
+24: Let(c0, val=App(c1,4), Lam(c0,Lam(c0, App(Bvar2, Bvar0)))) FAIL
+25: Let(c0, val=App(Bvar1,4), App(Bvar0, Bvar1))            OK
+```
+
+23 鏈熸湜 vs 瀹為檯锛坱ags锛夛細
+
+```
+exp: 31,4,1,31,4,9,5,5,6
+got: 31,4,31,4,9,5,1,5,6
+```
+
+鍗?*宓屽 lambda 鍐呯殑 bvar 寮曠敤锛坆var1 鎸囧悜 let 鍙橀噺锛夊湪鏇挎崲鏃舵病鏈夋纭檷浣?*锛?瀹為檯杈撳嚭閲屽鐣欎簡涓€涓?bvar锛屽皯浜嗕竴灞傚簲鐢ㄣ€傝繖涓庡墠闈€宼ags 鐩稿悓銆佸瓧鑺備笉鍚屻€嶇殑 3 涓殢鏈?澶遍厤鍚屾簮锛?*zeta 鏇挎崲鍦?depth>0 鐨?bvar 澶勭悊涓嶆纭?*銆?
+### 涓嬩竴杞?
+淇 `.bvar` 鍦?subst 妯″紡涓嬬殑澶勭悊锛歚i > depth` 鏃跺簲**鍏堝噺 depth 鍐嶅噺 1**锛?鎴栥€屽噺 1 鍙 i>depth 鐢熸晥銆乮==depth 鏇挎崲銆乮<depth 涓嶅彉銆嶄腑鐨勩€庡噺 1銆忓簲鏀逛负銆庡噺 1銆忎絾
+鐢ㄩ敊瀵勫瓨鍣紱鐢ㄨ繖涓や釜鏈€灏忕敤渚嬮€愭楠岃瘉銆?

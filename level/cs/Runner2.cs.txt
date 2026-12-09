@@ -1063,6 +1063,25 @@ public static class Runner {
     return "trace done";
   }
 
+  public static string DumpE(E e) {
+    if (e == null) return "null";
+    if (e.Tag == 1) return "v" + e.A;
+    if (e.Tag == 4) return "c" + e.A + (e.Kids != null && e.Kids.Length > 0 ? "[lv]" : "");
+    if (e.Tag == 9) return "lit" + e.A;
+    if (e.Tag == 10) return "sort";
+    if (e.Tag == 5) return "(app " + DumpE(e.Kids[0]) + " " + DumpE(e.Kids[1]) + ")";
+    if (e.Tag == 6) return "(lam " + DumpE(e.Kids[0]) + " " + DumpE(e.Kids[1]) + ")";
+    if (e.Tag == 8) return "(let " + DumpE(e.Kids[0]) + " " + DumpE(e.Kids[1]) + " " + DumpE(e.Kids[2]) + ")";
+    if (e.Tag == 11) return "(proj" + e.B + " " + DumpE(e.Kids[0]) + ")";
+    return "t" + e.Tag;
+  }
+
+  public static string DumpCase(int seed, int index) {
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    return "case" + index + ": " + DumpE(e);
+  }
+
   public static string ShowCase(int seed, int index) {
     GEN.Seed(seed);
     E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
@@ -1095,6 +1114,11 @@ public static class Runner {
       E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.Bvar(2), E.Bvar(1)), E.Bvar(0))))), E.Lit(5)), E.Lit(6)), E.Lit(7)),
       E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(3), E.Bvar(0)))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
       E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(1), E.Bvar(1)))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.App(E.Bvar(0), E.Lit(2))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.App(E.Lam(E.Const(0), E.Bvar(0)), E.Bvar(0))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(1), E.Bvar(0)))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.Lam(E.Const(0), E.App(E.Bvar(2), E.Bvar(0))))),
+      E.Let(E.Const(0), E.App(E.Bvar(1), E.Lit(4)), E.App(E.Bvar(0), E.Bvar(1))),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {
