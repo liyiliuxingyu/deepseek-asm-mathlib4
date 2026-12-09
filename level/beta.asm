@@ -2067,13 +2067,6 @@ l_exprWhnfBaT:
         mov     [r10 + r9 + 32], r11
         mov     r11, [rel betaRootVal]
         mov     [r10 + r9 + 40], r11
-        ; 输入根的 tag 与 a（用于调试）
-        mov     r11, [rcx+24]
-        mov     r11, [r11 + rbx]
-        mov     [r10 + r9 + 48], r11
-        mov     r11, [rcx+24]
-        mov     r11, [r11 + rbx + 8]
-        mov     [r10 + r9 + 56], r11
         inc     qword [rel dbgRingN]
 .no_ring:
         shr     rax, 1
