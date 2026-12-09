@@ -2016,6 +2016,7 @@ l_exprStepBaT:
         mov     qword [rel argN], 0
         mov     qword [rel betaLen], 0
         ; body 在表中：子节点偏移相对 tblOrigBase（=0 时退回 ibase）
+        mov     qword [rel substDepth], 0
         mov     rcx, [rel tblOrigBase]
         test    rcx, rcx
         jnz     .dbo_have
@@ -2724,6 +2725,7 @@ l_exprBetaBaT:
         cmp     qword [rbx], 8
         jne     .maybe_const
         mov     qword [rel stepKind], 5
+        mov     qword [rel substDepth], 0
         mov     rcx, [rbx+16]
         add     rcx, r14
         mov     [rel subst], rcx
