@@ -460,3 +460,27 @@ ref3:            31,4,1,6
 
 下一步：给各子函数（betaT / iotaT / projT / stepT 的 nocopy 分支）分别加计数器，
 确定是哪条路径在 224 树上误判 nocopy。
+## 20. iota 输出树解码：发现 const 名字被写成 0（数据损坏）
+
+`Step2Test` 现在会把 whnf(fuel=2) 的输出树逐节点 dump。seed42 第 86 例的 iota 输出：
+
+```
+n0:   tag=31                     (nil levels)
+n32:  tag=4  a=0   b=0           <- const，名字=0（可疑！）
+n64:  tag=1                     (bvar 0)
+n96:  tag=6  a=32  b=64          (lam)
+n128: tag=31
+n160: tag=4  a=0   b=128         <- const 名字=0，levels 指 n128
+n192: tag=1
+n224: tag=6  a=160 b=192         (lam)
+n256: tag=5  a=96  b=224         (App(lam,lam))
+```
+
+生成器不会产生 `Const(0)`，所以 **iota 拷贝出来的 const 名字字段被写成了 0** —— 说明
+iota 的替换/拷贝在复制 const（带 levels 子节点）时把 name 丢失了。
+这正是后续 beta 在 512 字节处「读到表内容（lit/levels）」的根源：树已经损坏。
+
+### 下一轮
+
+查 `copyNode` 的 `.const` 分支与本轮新增的深度/基址处理：
+const 的 name 在 `emit4` 时是否被错误覆盖（例如 `r12` 被 levels 子拷贝覆盖后用作 name）。

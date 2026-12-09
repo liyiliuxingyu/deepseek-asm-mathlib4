@@ -36,6 +36,9 @@ deepHits: resq 1
 deepEnter: resq 1
 recLookups: resq 1
 recFound: resq 1
+ncBeta: resq 1
+ncProj: resq 1
+iotaMiss2: resq 1
 curBase: resq 1
 dbgA: resq 1
 dbgB: resq 1
@@ -1392,6 +1395,7 @@ l_exprIotaBaT:
         mov     [rel curBase], rcx
         jmp     .iro_done
 .iro_nocopy:
+        inc     qword [rel iotaMiss2]
         mov     qword [rel stepKind], 0
         mov     qword [rel noCopy], 1
         mov     rcx, r13
@@ -1499,6 +1503,7 @@ l_exprProjBaT:
         inc     qword [rel projOob]
         jmp     .nocopy
 .nocopy:
+        inc     qword [rel ncProj]
         mov     qword [rel stepKind], 0
         mov     qword [rel noCopy], 1
         mov     rcx, r13
@@ -2067,6 +2072,10 @@ l_exprWhnfBaT:
         mov     [r10 + r9 + 32], r11
         mov     r11, [rel betaRootVal]
         mov     [r10 + r9 + 40], r11
+        mov     r11, [rel ncBeta]
+        mov     [r10 + r9 + 48], r11
+        mov     r11, [rel ncProj]
+        mov     [r10 + r9 + 56], r11
         inc     qword [rel dbgRingN]
 .no_ring:
         shr     rax, 1
@@ -2228,6 +2237,14 @@ l_recLookupsV:
 
 l_recFoundV:
         mov     rax, [rel recFound]
+        lea     rax, [rax*2+1]
+        ret
+l_ncBetaV:
+        mov     rax, [rel ncBeta]
+        lea     rax, [rax*2+1]
+        ret
+l_ncProjV:
+        mov     rax, [rel ncProj]
         lea     rax, [rax*2+1]
         ret
 
@@ -2397,6 +2414,7 @@ l_exprBetaBaT:
         call    copyNode
         jmp     .done
 .nocopy:
+        inc     qword [rel ncBeta]
         mov     qword [rel noCopy], 1
         mov     rcx, rbx
         call    copyNode
