@@ -986,6 +986,31 @@ public static class Runner {
     return sb.ToString();
   }
 
+  public static string GoCaseTrace(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index, int maxFuel, string prog) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    System.IO.File.WriteAllText(prog, "expr: " + Show(e) + "\n");
+    for (int fuel = 1; fuel <= maxFuel; fuel++) {
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      long r3 = (long)(rf(1) >> 1);
+      var ts = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 20 * 32; t += 32) ts.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      System.IO.File.AppendAllText(prog, "fuel=" + fuel + " len=" + len + " root=" + r3 + " tags=" + ts + "\n");
+      byte[] ob = new byte[len];
+      for (int k = 0; k < (int)len; k++) ob[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+      for (int t = 0; t + 32 <= (int)len && t < 30 * 32; t += 32)
+        System.IO.File.AppendAllText(prog, "  n" + t + ": tag=" + Rd8(ob, t) + " a=" + Rd8(ob, t + 8) + " b=" + Rd8(ob, t + 16) + " c=" + Rd8(ob, t + 24) + "\n");
+    }
+    Marshal.FreeHGlobal(o);
+    return "trace done";
+  }
+
   public static string ShowCase(int seed, int index) {
     GEN.Seed(seed);
     E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
