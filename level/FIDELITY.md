@@ -181,9 +181,23 @@ major 内部实参是 `[params..., fields...]`），rec 节点 majorIdx=2。
 
 验证：seed 12345/1/2/3/42/777 × 200 例，whnf 与 lazy2 全过；fuzz 3000 例 0 崩溃。
 
+### 合成「带 motives/minors 的递归子」验证通过（本轮）
+
+新增第二组 rec/ctor/rule：
+
+| 项 | 值 |
+|---|---|
+| rec R(20) | nparams=1, **nmotives=1, nminors=1**, majorIdx=3 |
+| ctor E(40) | nparams=1, nfields=2 |
+| rule | rhs = `App(App(bvar2,bvar3),bvar4)` |
+| 应用形状 | `r p M m0 (E p f0 f1)` |
+
+asm 的 iotaArgs 应为 `[p, M, m0, f0, f1, major]`（索引 0..5），rule 取 bvar2/3/4 = m0/f0/f1，
+结果 `App(App(m0,f0),f1)`。差分 seed 12345/1/42 × 200 例（whnf、lazy2）全过——
+**motives/minors/fields/major 的相对位置与 Lean 约定一致**。
+
 ### T3 下一步（真实环境导出）
 
 1. Lean 侧导出 `ConstantInfo`：def 的 body Expr、rec 的 (nparams,nmotives,nminors,majorIdx,rules)、
    ctor 的 nparams，用本格式写入同一缓冲；
-2. 先用合成“带 motives/minors 的递归子”验证新顺序（nmotives/nminors > 0）；
-3. 再接真实 `Nat.rec`/`List.rec`。
+2. 接真实 `Nat.rec`/`List.rec` 的规则 rhs。

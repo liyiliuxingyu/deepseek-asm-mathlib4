@@ -124,6 +124,13 @@ public static class REF {
         // D(30): nparams=1, nfields=1 → field0
         if (c.Tag == 4 && c.A == 30 && ms.Count == 3) { kind = 2; return ms[1]; }
       }
+      if (h.Tag == 4 && h.A == 20 && sp.Count >= 4) {
+        E maj = sp[3];
+        var ms = Spine(maj);
+        E c = ms[ms.Count - 1];
+        // E(40): nparams=1, nfields=2, rhs = App(App(bvar2,bvar3),bvar4)
+        if (c.Tag == 4 && c.A == 40 && ms.Count == 4) { kind = 2; return E.App(E.App(sp[2], ms[1]), ms[2]); }
+      }
       return null;
     }
     if (e.Tag == 8) { kind = 5; return Subst(e.Kids[2], e.Kids[1]); }
@@ -186,7 +193,7 @@ public static class GEN {
   public static E MkD30(int dd) { return E.App(E.App(E.Const(30), Gen(dd)), Gen(dd)); }
   public static E Gen(int d) {
     if (d <= 0) return Atom();
-    int c = r.Next(8);
+    int c = r.Next(9);
     if (c == 0) return Atom();
     if (c == 1) return E.App(E.Const(20), Gen(d-1));
     if (c == 2) return E.Lam(E.Const(0), Gen(d-1));
@@ -239,31 +246,44 @@ public static class Runner {
     if (ProjOffs != null) { pOk = P2(code, ProjOffs[0]); pNoTag = P2(code, ProjOffs[1]); pNoSpine = P2(code, ProjOffs[2]); pOob = P2(code, ProjOffs[3]); }
   }
   static void SetQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
+  static int WriteTables(byte[] d, int pos, int body) {
+    int ctor3 = pos; pos = ENC.Node(d, pos, 52, 40, 1, 0);
+    int ctor2 = pos; pos = ENC.Node(d, pos, 52, 30, 1, ctor3);
+    int ctor1 = pos; pos = ENC.Node(d, pos, 52, 20, 2, ctor2);
+    int b2r, b3r; ENC.Encode(d, ref pos, E.Bvar(2), out b2r); ENC.Encode(d, ref pos, E.Bvar(3), out b3r);
+    int rhs1 = pos; pos = ENC.Node(d, pos, 5, b2r, b3r, 0);
+    int b1r; ENC.Encode(d, ref pos, E.Bvar(1), out b1r);
+    int rule2 = pos; pos += 40;
+    int rule1 = pos; pos += 40;
+    int e2r, e3r, e4r;
+    ENC.Encode(d, ref pos, E.Bvar(2), out e2r);
+    ENC.Encode(d, ref pos, E.Bvar(3), out e3r);
+    ENC.Encode(d, ref pos, E.Bvar(4), out e4r);
+    int rhsB1 = pos; pos = ENC.Node(d, pos, 5, e2r, e3r, 0);
+    int rhsB = pos; pos = ENC.Node(d, pos, 5, rhsB1, e4r, 0);
+    int ruleB = pos; pos += 40;
+    ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
+    ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
+    ENC.Node(d, ruleB, 51, 40, 2, rhsB); SetQ(d, ruleB + 32, 0);
+    int recB = pos; pos += 64;
+    SetQ(d, recB + 0, 50); SetQ(d, recB + 8, 20); SetQ(d, recB + 16, 1);
+    SetQ(d, recB + 24, 1); SetQ(d, recB + 32, 1); SetQ(d, recB + 40, 3);
+    SetQ(d, recB + 48, ruleB); SetQ(d, recB + 56, 0);
+    int rec = pos; pos += 64;
+    SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
+    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
+    SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, recB);
+    pos = rec + 64;
+    pos = ENC.Node(d, pos, 60, body, ctor1, rec);
+    return pos;
+  }
   static byte[] Build(E e, out int root) {
     byte[] d = new byte[262144];
     int pos = 0;
     ENC.Encode(d, ref pos, e, out root);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
     int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
-    // 两个 ctor：D(30) nparams=1（链表尾），C(20) nparams=2
-    int ctor2 = pos; pos = ENC.Node(d, pos, 52, 30, 1, 0);
-    int ctor1 = pos; pos = ENC.Node(d, pos, 52, 20, 2, ctor2);
-    // rule2：ctor 30，nfields=1，rhs = bvar1
-    int b1r; ENC.Encode(d, ref pos, E.Bvar(1), out b1r);
-    int rule2 = pos; pos += 40;
-    // rule1：ctor 20，nfields=2，rhs = App(bvar2, bvar3)
-    int b2r, b3r; ENC.Encode(d, ref pos, E.Bvar(2), out b2r); ENC.Encode(d, ref pos, E.Bvar(3), out b3r);
-    int rhs1 = pos; pos = ENC.Node(d, pos, 5, b2r, b3r, 0);
-    int rule1 = pos; pos += 40;
-    ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
-    ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
-    int rec = pos; pos += 64;
-    SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
-    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
-    SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
-    pos = rec + 64;
-    int hdr = pos;
-    pos = ENC.Node(d, pos, 60, body, ctor1, rec);
+    pos = WriteTables(d, pos, body);
     Array.Resize(ref d, pos);
     return d;
   }
@@ -479,21 +499,7 @@ public static class Runner {
     ENC.Encode(d, ref pos, e2, out r2);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
     int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
-    int ctor2 = pos; pos = ENC.Node(d, pos, 52, 30, 1, 0);
-    int ctor1 = pos; pos = ENC.Node(d, pos, 52, 20, 2, ctor2);
-    int b1r; ENC.Encode(d, ref pos, E.Bvar(1), out b1r);
-    int rule2 = pos; pos += 40;
-    int b2r, b3r; ENC.Encode(d, ref pos, E.Bvar(2), out b2r); ENC.Encode(d, ref pos, E.Bvar(3), out b3r);
-    int rhs1 = pos; pos = ENC.Node(d, pos, 5, b2r, b3r, 0);
-    int rule1 = pos; pos += 40;
-    ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
-    ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
-    int rec = pos; pos += 64;
-    SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
-    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
-    SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
-    pos = rec + 64;
-    pos = ENC.Node(d, pos, 60, body, ctor1, rec);
+    pos = WriteTables(d, pos, body);
     Array.Resize(ref d, pos);
     return d;
   }
