@@ -707,3 +707,24 @@ callCurBase: 471444168 脳 9
 ### 涓嬩竴杞?
 鍦?.br_strip 鍏ュ彛璁板綍 (brN, brK, brAcc, [obase+brAcc] 鐨?tag)锛屽嵆鍙竴娆℃€х‘璁わ細
 brN 鏄惁涓?2锛熷墺澹虫椂璇诲埌鐨勮妭鐐规槸鍚︽槸杈撳嚭缂撳啿閲岀殑 lam锛?淇鏂瑰悜锛歜rN 搴旂瓑浜?spine 鐨勫疄鍙傛暟锛?锛夛紝鑻ヤ负 2 璇存槑 spineN 琚笂涓€娆?spine 璋冪敤姹℃煋銆?
+
+## 31. 鏍瑰洜纭骞朵慨澶嶏細stepT 鏈竻闄?argN / subst锛堥檲鏃ф浛鎹㈢姸鎬侊級
+
+br_strip 璇婃柇鏄剧ず锛歚brN=1, brK=1, brAcc=192, tag@brAcc=6` 鈥斺€?鍗?**绗竴娆?copyNode(body) 灏辫繑鍥炰簡
+192锛? 鑺傜偣 lam-with-subst锛?*锛岃鏄庨棶棰樺湪 copyNode 鍐呴儴锛岃€屼笉鏄?br_strip 鍓ュ３銆?
+鏈哄埗锛?
+1. betaRev 璋?`copyNode(body=bvar0, subst=arg)`锛?2. subst 鍒嗘敮鎷疯礉 arg锛坙am锛夛紝骞舵妸 subst 娓呴浂锛?3. arg 鐨?body 涔熸槸 `bvar0`锛屾鏃?subst=0 鈫?璧?`.bvar_args`锛坕ota 鏇挎崲锛夊垎鏀紱
+4. **argN 杩樻槸涓婁竴瓒?iota 姝ラ娈嬬暀鐨勯潪闆跺€?* 鈫?argBase[0] 琚綋鎴愬弬鏁版浛鎹㈣繘鏉ワ紝
+   浜庢槸鍙堟嫹璐濅簡涓€娆?arg 鈫?澶氬嚭 4 娆¤皟鐢ㄣ€佺粨鏋滃彉鎴?lam-with-subst锛? 鑺傜偣锛夛紱
+5. 缁撴灉鍋忕Щ 192銆侀暱搴?224锛屾伆濂戒笌瑙傛祴涓€鑷淬€?
+淇锛歴tepT 鍏ュ彛鍚屾椂娓呴浂 `argN` 涓?`subst`锛堟鍓嶅彧娓呬簡 betaLen/noCopy锛夈€?
+### 淇鍚庣殑瀹屾暣楠岃瘉
+
+```
+whnf  seed=2/3/42/777            200/200 each
+lazy2 seed=12345/1/42            200/200 each
+ShapeTest 17 渚嬶紙鍚?omega 渚嬶級    鍏ㄩ儴閫氳繃
+fuzz 5000                         0 crash / 0 bad
+```
+
+杩欐爣蹇楃潃鎵嬪啓姹囩紪 whnf 鍦ㄥ悎鎴愯鏂欎笂**鎵€鏈夊凡鐭ュけ閰嶆竻闆?*銆?

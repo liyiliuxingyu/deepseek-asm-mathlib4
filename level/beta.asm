@@ -42,6 +42,10 @@ dbgCallN: resq 1
 cBetaHead: resq 1
 logOn: resq 1
 cCopyTotal: resq 1
+dBrN: resq 1
+dBrK: resq 1
+dBrAcc: resq 1
+dBrTag: resq 1
 cPreCalls: resq 1
 cBrCp: resq 1
 cBrStrip: resq 1
@@ -1599,6 +1603,8 @@ l_exprStepBaT:
 .no_dbg2:
         mov     qword [rel noCopy], 0
         mov     qword [rel betaLen], 0
+        mov     qword [rel argN], 0
+        mov     qword [rel subst], 0
         mov     qword [rel dbgCallN], 0
         mov     qword [rel cBetaHead], 0
         mov     qword [rel cBrCp], 0
@@ -1953,6 +1959,16 @@ l_exprStepBaT:
         mov     qword [rel brK], 1
 .br_strip:
         inc     qword [rel cBrStrip]
+        mov     rax, [rel brN]
+        mov     [rel dBrN], rax
+        mov     rax, [rel brK]
+        mov     [rel dBrK], rax
+        mov     rax, [rel brAcc]
+        mov     [rel dBrAcc], rax
+        mov     rbx, [rel obase]
+        add     rbx, [rel brAcc]
+        mov     rax, [rbx]
+        mov     [rel dBrTag], rax
         mov     rax, [rel brK]
         cmp     rax, [rel brN]
         jae     .br_done
@@ -2296,6 +2312,22 @@ l_ncBetaV:
         ret
 l_dbgF1V:
         mov     rax, [rel dbgF1]
+        lea     rax, [rax*2+1]
+        ret
+l_dBrNV:
+        mov     rax, [rel dBrN]
+        lea     rax, [rax*2+1]
+        ret
+l_dBrKV:
+        mov     rax, [rel dBrK]
+        lea     rax, [rax*2+1]
+        ret
+l_dBrAccV:
+        mov     rax, [rel dBrAcc]
+        lea     rax, [rax*2+1]
+        ret
+l_dBrTagV:
+        mov     rax, [rel dBrTag]
         lea     rax, [rax*2+1]
         ret
 l_cCopyTotalV:
