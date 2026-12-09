@@ -554,3 +554,26 @@ case5: App(Lit(1), Lam(Const(0),Bvar0))                -> 9,31,4,1,6,5 OK
 2. 重点检查 whnf 循环把「上一步输出缓冲」作为输入时，
    `whnfTblOrig`（表基址）与 `ibase` 的关系——betaT 里读表（findBody）与读树（copyNode）用不同基址，
    而输出缓冲作为输入时这两者不再相同（`tblOrigBase != ibase`）。
+## 24. 找到最小复现：omega 型项 `(λx. x x) (λy. y y)`
+
+在 `ShapeTest` 里逐条构造对照（共 17 例），只有一例失败：
+
+```
+case7: App(Lam(c0, App(bvar0, bvar0)), Lam(c0, App(bvar0, bvar0)))
+  asm: len=20928（爆炸）  exp: len=416 = 13 nodes
+```
+
+其余近似形状全过：
+
+| 用例 | 结果 |
+|---|---|
+| `App(Lam(c0,App(b0,b0)), Lit)` | OK |
+| `App(Lam(c0,App(b0,Lit)), Lam(c0,Bvar0))` | OK |
+| `App(Lam(c0,App(b0,b0)), Lam(c0,Bvar0))` | OK |
+| `App(Lam(c0,App(b0,b0)), Lam(c0,Lit(3)))` | OK |
+
+即失败条件 = **同一实参在一个 term 里被替换两次、且实参是带 bvar 的 lambda**。
+这个项语义上是发散的（omega），参照每步保持 13 节点不变，asm 每步节点数增长 → 拷贝出错。
+
+这是目前为止**最干净的最小复现**（不需要 proj/iota/真实环境），下一轮直接用它对 `copyNode`
+的 `.bvar` subst 分支做逐步检查（尤其注意同一实参第二次替换时的 `subst`/`curBase` 状态）。
