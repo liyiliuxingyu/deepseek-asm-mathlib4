@@ -1040,6 +1040,10 @@ public static class Runner {
       var got = new StringBuilder();
       for (int t = 0; t < (int)ln && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
       sb.AppendLine("isolated fuel=" + fuel + ": len=" + ln + " tags=" + got);
+      if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 13) {
+        Fn1 ct2 = P2(codeBase, DbgOffs[12]);
+        sb.AppendLine("   cCopyTotal=" + (long)(ct2(1) >> 1));
+      }
       if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 12) {
         Fn1 q1 = P2(codeBase, DbgOffs[7]); Fn1 q2 = P2(codeBase, DbgOffs[8]); Fn1 q3 = P2(codeBase, DbgOffs[9]);
         Fn1 q4 = P2(codeBase, DbgOffs[10]); Fn1 q5 = P2(codeBase, DbgOffs[11]);
@@ -1051,6 +1055,12 @@ public static class Runner {
         var calls = new StringBuilder();
         for (int q = 0; q < cnN; q++) calls.Append("[" + (long)(co((ulong)((q << 1) | 1)) >> 1) + ":" + (long)(ct((ulong)((q << 1) | 1)) >> 1) + "] ");
         sb.AppendLine("   copyCalls(" + cnN + "): " + calls);
+        if (DbgOffs.Length >= 14) {
+          Fn1 cbf = P2(codeBase, DbgOffs[13]);
+          var cbs = new StringBuilder();
+          for (int q = 0; q < cnN; q++) cbs.Append((long)(cbf((ulong)((q << 1) | 1)) >> 1) + " ");
+          sb.AppendLine("   callCurBase: " + cbs);
+        }
       }
       if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 4) {
         Fn1 h1 = P2(codeBase, DbgOffs[0]); Fn1 h2 = P2(codeBase, DbgOffs[1]);

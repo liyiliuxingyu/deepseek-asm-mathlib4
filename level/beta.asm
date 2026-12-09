@@ -40,12 +40,16 @@ ncBeta: resq 1
 dbgF1: resq 1
 dbgCallN: resq 1
 cBetaHead: resq 1
+logOn: resq 1
+cCopyTotal: resq 1
+cPreCalls: resq 1
 cBrCp: resq 1
 cBrStrip: resq 1
 cBrDone: resq 1
 cBetaFallback: resq 1
 dbgCallOff: resq 16
 dbgCallTag: resq 16
+dbgCallCB: resq 16
 dbgF2: resq 1
 dbgF3: resq 1
 dbgF4: resq 1
@@ -356,7 +360,10 @@ hasBvar:
 ; ---------------------------------------------------------------- copyNode
 ; rcx = 输入节点指针 -> rax = 新 offset, rdx = 新 out 尾
 copyNode:
+        inc     qword [rel cCopyTotal]
         mov     rax, [rel dbgCallN]
+        cmp     qword [rel logOn], 0
+        je      .no_call_log
         cmp     rax, 16
         jae     .no_call_log
         mov     r11, rcx
@@ -365,6 +372,9 @@ copyNode:
         mov     [r10 + rax*8], r11
         mov     r11, [rcx]
         lea     r10, [rel dbgCallTag]
+        mov     [r10 + rax*8], r11
+        mov     r11, [rel curBase]
+        lea     r10, [rel dbgCallCB]
         mov     [r10 + rax*8], r11
         inc     qword [rel dbgCallN]
 .no_call_log:
@@ -1595,6 +1605,8 @@ l_exprStepBaT:
         mov     qword [rel cBrStrip], 0
         mov     qword [rel cBrDone], 0
         mov     qword [rel cBetaFallback], 0
+        mov     qword [rel logOn], 0
+        mov     qword [rel cCopyTotal], 0
         push    rbx
         push    r12
         push    r13
@@ -1924,6 +1936,8 @@ l_exprStepBaT:
 .br_cp_done:
         ; r = copy(body(headLam), subst=arg0)
         inc     qword [rel cBrCp]
+        mov     qword [rel dbgCallN], 0
+        mov     qword [rel logOn], 1
         mov     [rel curBase], r14
         mov     rcx, [r12+16]
         add     rcx, r14
@@ -1980,6 +1994,7 @@ l_exprStepBaT:
         jmp     .br_apply
 .br_done:
         inc     qword [rel cBrDone]
+        mov     qword [rel logOn], 0
         mov     rax, [rel brAcc]
         mov     qword [rel stepKind], 4
         mov     [rel betaRootVal], rax
@@ -2283,6 +2298,10 @@ l_dbgF1V:
         mov     rax, [rel dbgF1]
         lea     rax, [rax*2+1]
         ret
+l_cCopyTotalV:
+        mov     rax, [rel cCopyTotal]
+        lea     rax, [rax*2+1]
+        ret
 l_cBetaHeadV:
         mov     rax, [rel cBetaHead]
         lea     rax, [rax*2+1]
@@ -2310,6 +2329,12 @@ l_dbgCallNV:
 l_dbgCallOffI:
         shr     rcx, 1
         lea     rax, [rel dbgCallOff]
+        mov     rax, [rax + rcx*8]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgCallCBI:
+        shr     rcx, 1
+        lea     rax, [rel dbgCallCB]
         mov     rax, [rax + rcx*8]
         lea     rax, [rax*2+1]
         ret
