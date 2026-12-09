@@ -727,6 +727,7 @@ public static class Runner {
     return hex.Length / 2;
   }
   static void WQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
+  static long LeanNameHash(string s) { long acc = 0; foreach (char c in s) acc = (acc * 131 + c) % 1000000007; return acc; }
 
   public static string EnvGo(byte[] blob, int whnfOff, int rootOff, int byteOff, string path) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
@@ -793,8 +794,19 @@ public static class Runner {
       WQ(d, bodyOffs[i] + 16, df[1]); WQ(d, bodyOffs[i] + 24, bodyChain);
       bodyChain = bodyOffs[i];
     }
-    int hdr = pos; pos += 32;
+    // nat-op 映射（tag 65: [65, opcode, nameHash, next]）
+    long[] natOps = new long[] { 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64 };
+    string[] natNames = new string[] { "Nat.succ", "Nat.add", "Nat.sub", "Nat.mul", "Nat.div", "Nat.mod",
+      "Nat.beq", "Nat.ble", "Nat.land", "Nat.lor", "Nat.xor", "Nat.shiftLeft", "Nat.shiftRight", "Nat.gcd", "Nat.pow" };
+    int natChain = 0;
+    for (int i = 0; i < natOps.Length; i++) {
+      int off = pos; pos += 32;
+      WQ(d, off + 0, 65); WQ(d, off + 8, natOps[i]); WQ(d, off + 16, LeanNameHash(natNames[i])); WQ(d, off + 24, natChain);
+      natChain = off;
+    }
+    int hdr = pos; pos += 64;
     WQ(d, hdr + 0, 60); WQ(d, hdr + 8, bodyChain); WQ(d, hdr + 16, ctorChain); WQ(d, hdr + 24, recChain);
+    WQ(d, hdr + 32, natChain); WQ(d, hdr + 40, 0); WQ(d, hdr + 48, 0); WQ(d, hdr + 56, 0);
     int tbl = hdr;
     var sb = new StringBuilder();
     long[] expected = new long[] { 5, 4, 5 };
