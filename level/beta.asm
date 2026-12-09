@@ -732,6 +732,56 @@ l_exprIsDefEqBaT:
         pop     rbx
         ret
 
+; rcx = a（基址 dqA）, rdx = b（基址 dqB）-> rax = 1/0（level 结构相等）
+lvlCmp:
+        push    rbx
+        push    r12
+        mov     rbx, rcx
+        mov     r12, rdx
+        mov     rax, [rbx]
+        cmp     rax, [r12]
+        jne     .no
+        cmp     rax, 21
+        je      .one
+        cmp     rax, 22
+        je      .two
+        cmp     rax, 23
+        je      .two
+        cmp     rax, 30
+        je      .two
+        mov     rax, [rbx+8]
+        cmp     rax, [r12+8]
+        jne     .no
+        mov     eax, 1
+        jmp     .out
+.one:
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    lvlCmp
+        jmp     .out
+.two:
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    lvlCmp
+        test    eax, eax
+        jz      .no
+        mov     rcx, [rbx+16]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+16]
+        add     rdx, [rel dqB]
+        call    lvlCmp
+        jmp     .out
+.no:
+        xor     eax, eax
+.out:
+        pop     r12
+        pop     rbx
+        ret
+
 ; rcx = a 指针, rdx = b 指针（同一基址 dqbase）-> rax = 1/0
 defCmp:
         push    rbx
@@ -753,7 +803,9 @@ defCmp:
         je      .three
         cmp     rax, 11
         je      .proj
-        ; 叶子（1/2/3/9/10/20..）
+        cmp     rax, 10
+        je      .sort
+        ; 叶子（1/2/3/9/20..）
         mov     rax, [rbx+8]
         cmp     rax, [r12+8]
         jne     .no
@@ -767,7 +819,14 @@ defCmp:
         add     rcx, [rel dqA]
         mov     rdx, [r12+16]
         add     rdx, [rel dqB]
-        call    defCmp
+        call    lvlCmp
+        jmp     .out
+.sort:
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    lvlCmp
         jmp     .out
 .two:
         mov     rcx, [rbx+8]
@@ -1468,6 +1527,167 @@ l_exprStepBaT:
         call    findRec
         test    rax, rax
         jnz     .iota
+        ; ---- Nat 内建归约（对应 Lean 的 reduceNat?；core 之后、delta 之前）----
+        cmp     qword [r13], 5
+        jne     .no_nat
+        mov     rax, [r13+8]
+        add     rax, r14
+        cmp     qword [rax], 4
+        jne     .nat_bin
+        cmp     qword [rax+8], 50
+        jne     .no_nat
+        mov     rcx, [r13+16]
+        add     rcx, r14
+        cmp     qword [rcx], 9
+        jne     .no_nat
+        mov     rdx, [rcx+8]
+        inc     rdx
+        mov     rax, 9
+        xor     ecx, ecx
+        xor     r8d, r8d
+        call    emit4
+        mov     qword [rel stepKind], 6
+        jmp     .nat_done
+.nat_bin:
+        cmp     qword [rax], 5
+        jne     .no_nat
+        mov     rcx, [rax+8]
+        add     rcx, r14
+        cmp     qword [rcx], 4
+        jne     .no_nat
+        mov     rbx, [rcx+8]
+        cmp     rbx, 51
+        jb      .no_nat
+        cmp     rbx, 62
+        ja      .no_nat
+        mov     rcx, [rax+16]
+        add     rcx, r14
+        cmp     qword [rcx], 9
+        jne     .no_nat
+        mov     r12, [rcx+8]
+        mov     rcx, [r13+16]
+        add     rcx, r14
+        cmp     qword [rcx], 9
+        jne     .no_nat
+        mov     r13, [rcx+8]
+        cmp     rbx, 51
+        je      .nat_add
+        cmp     rbx, 52
+        je      .nat_sub
+        cmp     rbx, 53
+        je      .nat_mul
+        cmp     rbx, 54
+        je      .nat_div
+        cmp     rbx, 55
+        je      .nat_mod
+        cmp     rbx, 56
+        je      .nat_beq
+        cmp     rbx, 57
+        je      .nat_ble
+        cmp     rbx, 58
+        je      .nat_and
+        cmp     rbx, 59
+        je      .nat_or
+        cmp     rbx, 60
+        je      .nat_xor
+        cmp     rbx, 61
+        je      .nat_shl
+        mov     rcx, r13
+        mov     rdx, r12
+        shr     rdx, cl
+        jmp     .nat_emit
+.nat_add:
+        mov     rdx, r12
+        add     rdx, r13
+        jmp     .nat_emit
+.nat_sub:
+        mov     rdx, r12
+        cmp     rdx, r13
+        jae     .nat_sub_ok
+        xor     edx, edx
+        jmp     .nat_emit
+.nat_sub_ok:
+        sub     rdx, r13
+        jmp     .nat_emit
+.nat_mul:
+        mov     rdx, r12
+        imul    rdx, r13
+        jmp     .nat_emit
+.nat_div:
+        test    r13, r13
+        jz      .nat_div_z
+        mov     rax, r12
+        xor     edx, edx
+        div     r13
+        mov     rdx, rax
+        jmp     .nat_emit
+.nat_div_z:
+        xor     edx, edx
+        jmp     .nat_emit
+.nat_mod:
+        test    r13, r13
+        jz      .nat_mod_z
+        mov     rax, r12
+        xor     edx, edx
+        div     r13
+        jmp     .nat_emit
+.nat_mod_z:
+        mov     rdx, r12
+        jmp     .nat_emit
+.nat_and:
+        mov     rdx, r12
+        and     rdx, r13
+        jmp     .nat_emit
+.nat_or:
+        mov     rdx, r12
+        or      rdx, r13
+        jmp     .nat_emit
+.nat_xor:
+        mov     rdx, r12
+        xor     rdx, r13
+        jmp     .nat_emit
+.nat_shl:
+        mov     rcx, r13
+        mov     rdx, r12
+        shl     rdx, cl
+        jmp     .nat_emit
+.nat_beq:
+        cmp     r12, r13
+        jne     .nat_false
+        jmp     .nat_true
+.nat_ble:
+        cmp     r12, r13
+        ja      .nat_false
+.nat_true:
+        mov     rbx, 70
+        jmp     .nat_bool
+.nat_false:
+        mov     rbx, 71
+.nat_bool:
+        mov     rax, 31
+        xor     edx, edx
+        xor     ecx, ecx
+        xor     r8d, r8d
+        call    emit4
+        mov     rdx, rbx
+        mov     rcx, rax
+        mov     rax, 4
+        xor     r8d, r8d
+        call    emit4
+        mov     qword [rel stepKind], 6
+        jmp     .nat_done
+.nat_emit:
+        mov     rax, 9
+        xor     ecx, ecx
+        xor     r8d, r8d
+        call    emit4
+        mov     qword [rel stepKind], 6
+.nat_done:
+        mov     [rel betaRootVal], rax
+        mov     rax, [rel betaLen]
+        lea     rax, [rax*2+1]
+        jmp     .out
+.no_nat:
         ; 深层 head delta：重建 App(body, args...)
         inc     qword [rel deepEnter]
         mov     r12, [rel headNode]

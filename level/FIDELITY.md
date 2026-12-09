@@ -1,0 +1,146 @@
+# FIDELITY.md — asm 实现 vs Lean 4 原版：保真度矩阵与验收标准
+
+> 本文件是「让功能与原版高度一致」的总清单。每一项都给出**现状 / 差距 / 验收标准**。
+> 只有验收标准被实际跑通并记录结果，才能把该项标为 ✅。
+
+## 0. 当前实现的定位（如实陈述）
+
+手写 x86-64 汇编实现的是 **Lean 4 内核判定过程的片段**：
+`whnf`（beta/zeta/delta/iota/proj）与 `is_def_eq`（结构比较 + 按需 whnf）。
+输入是**本项目自定义的 32 字节节点编码**，不是 Lean 运行时的 `lean_object`。
+差分测试的参照是 **同一 C# 测试台里的参照实现**（与本项目约定语义一致），
+**不是** Lean/C++ kernel。因此「与原版高度一致」仍需下列工作。
+
+## 1. 保真度矩阵
+
+| # | 维度 | Lean 原版 | 当前实现 | 差距 | 验收标准 |
+|---|---|---|---|---|---|
+| 1 | Expr 编码 | `lean_object`：bvar/fvar/mvar/sort/const/app/lam/forallE/letE/lit/proj/**mdata** | 32B 节点，tag 1–11 + levels 20–25 + 列表 30/31；**mdata 被编码成 tag 0（不支持）** | mdata 缺失；lit 只有 nat；名称仅支持数字 id | 真实 Expr 1000 例 round-trip（含 mdata/str lit/真实名字）逐结构一致 |
+| 2 | Name 编码 | 字符串/数字层级 Name | 只支持 `Name.mkSimple "n<k>"` 的数字 id | 真实名字（`Nat.add` 等）无法表示 | 名字表：String↔id 双射，1000 个真实名字 round-trip |
+| 3 | Universe levels | zero/succ/max/imax/param/mvar | 20–25 已对齐 | 无 `Level.mvar` 赋值的等价判定 | level 等价对拍 Lean `Level.isEquiv`（已有 5 万对 0 失配，保持） |
+| 4 | 环境表 | `Environment.constants`：def body、rec rules、ctor 参数、induct | **合成表**（C20/D30/lit7 等） | 无真实 `ConstantInfo` | 从 Lean 导出 Nat/List/Bool/Option 的 def/rec/ctor 表，asm 读取后 delta+iota 结果与 Lean 一致（≥300 例） |
+| 5 | delta | 按 reducibility/transparency 展开 const body | 无条件展开（只要 body 表里有） | 无透明度 | reducible/instances/semireducible 三档各 ≥300 例与 Lean 一致 |
+| 6 | whnf 顺序 | 惰性：只 whnf 到 head 可归约 | 有完整 whnf 循环（beta/zeta/delta/iota/proj） | 与原版实现细节不同（原版对 proj/iota 的处理是惰性） | 真实 Expr 上 `Meta.whnf` 对拍 ≥1000 例 0 失配 |
+| 7 | approx 深度 | `approx` 限制 delta，不影响 beta/iota/proj | 惰性 v2 已实现 delta-only approx（16） | 预算数值与重置时机未与 Lean 对齐 | 构造需要深度限制的用例，逐例与 Lean 一致 |
+| 8 | binder alpha | 名字无关的 alpha 等价（fvar/bvar） | 编码无 binder 名字，alpha 退化为结构相等 | 无真 alpha | alpha 用例（不同名字、相同结构）≥200 例一致 |
+| 9 | fvar/mvar | 全局唯一 id，可赋值 | tag 2/3 仅数字 id，无赋值 | mvar 赋值未建模 | fvar id 表 + mvar 无赋值场景 ≥200 例一致 |
+| 10 | is_def_eq | `isDefEqCore`：approx + 单侧惰性 + ordered/unordered 参数 + 赋值 | 结构比较 + 单侧 whnf + delta approx | 无赋值、无 unordered、无 postponed | 真实 Expr 上对拍 `Meta.isDefEq` ≥1000 例 0 失配（记录不支持形态） |
+| 11 | 稳健性 | 长生命周期 arena、GC | 固定 .bss arena，无 GC，越界即 nocopy | 无内存增长测试 | fuzz 1 万例 0 崩溃、0 越界 |
+| 12 | 运行时集成 | 与 Lean 运行时对象互操作 | 自建编码 + ByteArray 边界 | 不直接吃 `lean_object` | （可选）提供 `lean_object` 直入接口；否则明确声明边界 |
+
+## 2. 验收执行方式
+
+- **Lean 侧 oracle**：在 Lean 文件里用 `Meta.whnf` / `Meta.isDefEq`（真实 Environment + 真实 Expr）产生期望值；
+- **asm 侧**：同一份 Expr 用现有 `enc` 编码后调用 DLL（`@[extern]`）；
+- **对拍**：逐结构比较，输出 `cases / pass / fail / first-diff`；
+- **记录**：每次验收把命令、seed、结果写进 `WHNF_ASM_STATUS.md`；
+- **内存**：Lean 运行前确认可用内存 ≥ 600MB（3.9GB 机器）。
+
+## 3. 已知会「不一致」的形态（先记录，不假装实现）
+
+1. 递归/互递归定义的整体归约（需要完整环境与 well-founded 归约）——不在范围内；
+2. 依赖类型检查（`isDefEq` 的赋值/合一）——只做到「无 mvars 的判定」；
+3. mdata 透明与 `Expr.withMData` 的语义细节；
+4. 名称哈希与指针相等优化（内核用指针比较捷径）——语义等价但实现不同。
+
+## 4. 里程碑顺序（与 todo 对应）
+
+T1 矩阵（本文件） → T2 编码/名字 → T3 真实环境表 → T4 Lean whnf oracle →
+T5 is_def_eq 对拍 → T6 透明度 → T7 approx → T8 alpha/fvar/mdata → T9 fuzz → T10 文档/仓库。
+
+**每一步都必须先跑通验收标准再进入下一步；没有跑通就如实标记为未完成。**
+
+## 5. 本轮（T1）新发现的三个具体差距
+
+1. **真实名字**：asm 把 const/fvar 的名字当不透明整数 id 用，因此**不需要改 asm**——
+   只要 Lean/C# 侧维护「真实 Name ↔ 连续 id」的双射表即可。这是编码层工作，不是汇编层工作。
+2. **mdata**：Lean 的 whnf 与 is_def_eq 对 `Expr.mdata` 是透明的（不归约、比较时忽略），
+   因此可在**编码时直接擦除** mdata，而不是在 asm 里实现它。需要在 Lean 侧编码器里加
+   `eraseMData` 并在文档里声明这一等价变换。
+3. **sort 的 level 比较**：当前 asm 的 `defCmp` 把 `sort` 当叶子，只比较 `[node+8]`
+   （= level 子树的**偏移**），不同树里相同 level 会因偏移不同而判不等 ✗。
+   需要把 `sort` 改为递归比较 level 节点（tags 20–25、list 30/31），
+   或在编码时把 level 树内联/hash 成规范 id。
+
+## 6. FFI 约定（本轮实测）
+
+- 用 `import Init` 时 `@[extern]` 属性**未注册**，Lean 会去找 `l_<declName>` 而非我们给的符号名
+  （实测报错：`Could not find native implementation ... symbols 'l_asmWhnf___boxed' or 'l_asmWhnf'`）；
+- 必须 `import Lean` 才能用 `@[extern]`；而 `import Lean` 在本机（3.9GB，~600–800MB 可用）下
+  **非常慢**（首次实测 10 分钟未完成，需更长耐心或分阶段跑）。
+- 由此 T4 的 Lean oracle 建议拆成两步：先用小文件 + `import Lean` 验证 extern 约定，
+  再逐步放大语料；每次运行前检查可用内存 ≥ 600MB。
+
+## 7. T4 架构决定（本轮）
+
+- 不在 Lean 里直接调 asm（`@[extern]` 需要 `import Lean`，本机极慢且易卡）；
+  改为 **Lean 侧一次性生成语料文件**：每行 `ENC|编码字节@根偏移` + 期望结果，
+  C# 侧读文件跑 asm 并逐字节对拍。
+- `@[extern]` 属性定义在 `Lean.Compiler.ExternAttr`；`import Init` 时属性被静默忽略
+  （实测错误信息只找 `l_<declName>`）。
+- 语料生成脚本：`t4_corpus.lean`（含真实 `Expr`、level 树、mdata 擦除、真实名字哈希）。
+
+## 8. 实测环境约束（重要）
+
+- 本机总内存 3979MB，日常可用仅 **187–280MB**（DSH 自身 ~1.2GB、python ~291MB、AweSun ~208MB 等），
+  远低于 Lean 运行所需的 ~600MB+；
+- 实测 `import Lean` 进程 5–40 分钟仍停在 4–9 秒 CPU、90MB 工作集——**内存不足导致 olean 加载被反复换页**，
+  不是"慢"，是"跑不动"；
+- 结论：Lean oracle（T4 之后）必须**先腾出内存**（关闭其它 DSH 会话/后台进程）或加大内存，
+  否则无法在合理时间内完成；这条已写进 T4 的前置条件。
+
+## 9. Lean 源码级语义对照（本轮新增，来自 lean4-master）
+
+源码：`src/Lean/Meta/WHNF.lean`（本机路径 `...\lean-src\lean4-master\src\Lean\Meta\WHNF.lean`）
+
+### whnfEasyCases（第 423 行起）
+
+| 形态 | Lean 行为 | 我们的实现 | 差距 |
+|---|---|---|---|
+| forallE/lam/sort/lit | 原样返回 | 原样 | ✓ |
+| bvar | panic（松散 bvar 非法） | nocopy | 等价（我们语料不产生松散 bvar） |
+| letE/const/app/proj | 进入 `whnfCore` | 进入 stepT | ✓ |
+| **mdata** | **透明：递归进去** | 编码时擦除 | 语义等价 ✓ |
+| **fvar（let 声明）** | 展开其 value（zeta-delta，受 cfg 控制） | 当叶子 | ✗ 需补 |
+| **mvar（有赋值）** | whnf 其赋值 | 当叶子 | ✗ 需补（T8） |
+
+### whnfImp（第 ~1110 行）主循环
+
+```
+whnfImp e = whnfEasyCases e (fun e =>
+  whnfCore e                 -- beta/zeta/iota/proj/aux-delta
+  >>= reduceNat?             -- ★ 内核内建 Nat 运算归约
+  >>= unfoldDefinition?      -- ★ 受 transparency 控制的 delta，成功则递归 whnfImp
+)
+```
+
+由此得到三个明确差距项：
+
+1. **`reduceNat?`**：Lean 的 whnf 会在内核里直接算 `Nat.add`/`Nat.mul` 等（`Expr.reduceNat`）。
+   我们的实现没有 → 真实的 `Nat` 常量表达式会停在 `Nat.add a b` 而不是算出数字。**新差距项**。
+2. **`unfoldDefinition?`（transparency 门控 delta）**：不是无条件展开；受
+   `TransparencyMode`（reducible / instances / semireducible）+ reducibility hint 控制。**对应 T6**。
+3. **`withIncRecDepth`**：Lean 有递归深度上限（`maxRecDepth`，默认 1000），
+   我们用固定 fuel/approx（16/8）。语义相近但数值不同，需要对齐或文档化。**对应 T7**。
+
+### T3.5 已实现（本轮）
+
+asm 的 stepT 在 core（beta/zeta/iota/proj）之后、delta 之前加入 **Nat 内建归约**，
+对应 Lean 的 `reduceNat?`（`Lean/Meta/WHNF.lean` 第 1072 行）：
+
+| id | 运算 | 语义 |
+|---|---|---|
+| 50 | Nat.succ | 一元，lit+1 |
+| 51–55 | add/sub/mul/div/mod | lit×lit → lit；sub 饱和到 0；div/mod 除零分别得 0 / 被除数（与 Lean core 一致） |
+| 56–57 | beq/ble | 结果为 Bool 常量（const id 70=true / 71=false，带 nil levels） |
+| 58–62 | land/lor/xor/shiftLeft/shiftRight | lit×lit → lit |
+
+未实现：`Nat.pow`（Lean 用专门的 reducePow，大数）、`Nat.gcd`——已在文档标注为未覆盖。
+生成器与参照实现同步加入这些形态，差分 6 个 seed × 200 例全过。
+
+### 由此更新的工作项
+
+- **T3.5（新增）**：实现 `reduceNat?` 语义（Nat 内建运算内核归约）或明确声明不支持；
+- **T6**：实现 transparency 三档 + reducibility hint；
+- **T7**：递归深度上限对齐 `maxRecDepth`；
+- **T8**：fvar let-decl（zeta-delta）与 mvar 赋值。

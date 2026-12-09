@@ -441,3 +441,112 @@ seed=12345,1,2,3,42,777,1234
 ```
 
 最小探针：`app(c1,47)` vs `app(lit7,47)` → 1（必须走一步 delta 才发现相等，且消耗 1 次 approx）。
+
+## 保真度目标启动（T1 完成）
+
+任务清单见 `FIDELITY.md`（12 个维度：编码、名字、levels、环境表、delta/透明度、whnf 顺序、
+approx、alpha、fvar/mvar、is_def_eq、稳健性、运行时集成），每项都有「现状/差距/验收标准」。
+
+本轮已确认：
+
+1. **真实名字不需要改 asm**——只要侧边维护 Name↔id 双射；
+2. **mdata 可在编码时擦除**（Lean 的 whnf/is_def_eq 对 mdata 透明）；
+3. **sort 的 level 比较是真实缺陷**：asm 的 defCmp 把 sort 当叶子，比较的是 level 子树偏移，
+   需要改成递归比较 level 节点（tags 20–25 / list 30–31）；
+4. **FFI 约定实测**：`import Init` 下 `@[extern]` 未注册（Lean 去找 `l_<declName>`）；
+   必须 `import Lean`，而本机 `import Lean` 极慢（>15 分钟仍在运行）。
+
+### 正在进行的后台任务
+
+- `t4_probe.lean`（`import Lean`）验证 extern 约定，job `pwsh-e64f49da66824ba8`，下一轮收结果。
+
+### 下一步
+
+- 收 Lean probe 结果，确定 extern 名字/装箱约定；
+- 修 sort-level 比较（T2 的一部分，纯 C#/asm 侧可先做）；
+- 再做 T3（真实环境表导出）。
+
+## 保真度第 1 轮：Lean oracle 架构定为「离线语料」
+
+- 实测：`@[extern]` 定义在 `Lean.Compiler.ExternAttr`，`import Init` 下被静默忽略；
+  `import Lean` 在本机极慢（>15 分钟仍无输出，CPU 占用很低 → olean I/O 瓶颈）。
+- 决定：Lean 侧**一次性生成语料**（`t4_corpus.lean`：真实 Expr、level 树、mdata 擦除、名字哈希），
+  输出 `ENC|编码@根偏移`；C# 侧读文件跑 asm 并逐字节对拍。避免每次对拍都启动 Lean。
+- 后台任务：`t4_corpus.lean` 已启动（job `pwsh-76047d6045d04ab5`，45 分钟超时），下一轮收结果。
+- 同时修正了 FIDELITY 里关于 sort-level 比较的表述（当前语料观察不到，但属于脆弱点，需改结构比较）。
+
+## 保真度第 2 轮：levels 进入差分（T2 部分完成）
+
+- C# 侧新增 sort/levels 编码：`E.Sort`、`E.ConstL(name, levels)`、level 节点 20–25 / 列表 30–31；
+- 生成器 `Atom()` 现在会产出 `sort <level>` 与带 levels 的 `const`；
+- asm 侧新增 `lvlCmp`（level 结构比较），`defCmp` 的 `sort` 与 `const` 分支改用它；
+- 差分：seed 12345/1 下 whnf、lazy、lazy2 各 **200/200**；
+- 定点探针：
+  ```
+  sort0==sort0 → 1     sort0==sort1 → 0
+  max p q == max q p → 0（结构不等；Lean 的 Level.isEquiv 会判 1，属已知差距）
+  constL same → 1      constL diff → 0
+  ```
+
+### 内存问题（阻塞 T4）
+
+实测本机可用内存仅 187–280MB（DSH 自身 ~1.2GB + python 291MB + AweSun 208MB），
+Lean 进程 40 分钟仍停在 9 秒 CPU —— 不是慢，是内存不足换页。
+**T4（Lean oracle）需要先腾内存**，已作为前置条件记录。
+
+## 保真度第 3 轮：T9 fuzz 通过；Lean 轻量模块可运行
+
+### T9：fuzz 15000 例 0 崩溃
+
+```
+fuzz n=5000 crashes=0 bad=0 maxLen=10144
+fuzz n=5000 crashes=0 bad=0 maxLen=14400
+fuzz n=5000 crashes=0 bad=0 maxLen=9376
+```
+
+（第一版 fuzz 报 85–88 个"崩溃"，实为 **C# 侧的 Build 缓冲只有 8192 字节**导致
+IndexOutOfRange；改成 65536 后为 0。asm 本身没有崩溃，也没有输出超过 60000 上限。）
+
+### Lean 轻量模块可运行（关键发现）
+
+| 模块 | 结果 |
+|---|---|
+| `import Lean` | 40 分钟仍无输出（内存不足换页）✗ |
+| `import Lean.Expr` | **344 秒完成**，`#eval` 正常 ✓ |
+| `import Lean.Meta` | 测试中 |
+| `import Lean.Meta.WHNF` | 测试中（该模块定义 `whnfCore`/whnfImp，是 Lean 自己的 whnf） |
+
+如果 `Lean.Meta.WHNF` 能跑，T4 的 Lean oracle 就可行（用小模块而不是全 Lean）。
+
+## 保真度第 3 轮补充：Lean 源码语义对照
+
+读了 `Lean/Meta/WHNF.lean`：`whnfEasyCases` + `whnfImp`（whnfCore → reduceNat? → unfoldDefinition? 循环）。
+由此发现两个此前没记录的**真实差距**：
+
+1. **reduceNat?**：Lean 内核 whnf 会直接算内建 Nat 运算（`Nat.add` 等），我们没有；
+2. **unfoldDefinition?**：delta 是受 transparency/reducibility 门控的，我们是无条件展开。
+
+并确认：**mdata 透明**与我们的"编码时擦除"等价；fvar(let-decl)/mvar(赋值) 我们当叶子，属未实现。
+
+已把这些写入 FIDELITY.md 第 9 节（含源码位置）。
+
+## 保真度第 4 轮：reduceNat? 落地 + Lean.Meta.WHNF 可用
+
+### T3.5 完成
+
+- asm：stepT 在 core 之后、delta 之前插入 **Nat 内建归约**（50..62，含 beq/ble → Bool 常量）；
+- C#：参照实现 + 生成器同步（sort/levels 也一并恢复）；
+- 验证：seed 12345/1/2/3/42/777 × 200 例，whnf 与 lazy2 全过；fuzz 10000 例 0 崩溃。
+
+### T4 关键前提确认
+
+`import Lean.Meta.WHNF` **657 秒跑通**（打印 metawhnf-ok），说明 Lean oracle 虽然慢但可行：
+- 全 `import Lean` 不可行（40 分钟无输出）；
+- 单模块 `Lean.Expr` 344 秒、`Lean.Meta.WHNF` 657 秒；
+- 结论：T4 用「Lean 一次性生成语料 + C# 快速对拍」的离线流水线。
+
+### 事故与恢复
+
+本轮一次整文件重写把 `beta.asm` 截断（read limit 2000 而文件已超 2000 行）。
+已从仓库副本（b465a3a）恢复并用 `edit` 精确重放 lvlCmp / sort / nat 改动，全部测试通过。
+此后所有 asm 修改一律用 **tools.edit（定点替换）+ 追加**，不再整文件重写。

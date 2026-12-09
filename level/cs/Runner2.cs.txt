@@ -6,6 +6,16 @@ using System.Linq;
 
 
 public class E {
+  public static E NilL() { return new E(31); }
+  public static E LvZero() { return new E(20); }
+  public static E LvParam(int id) { var x = new E(24); x.A = id; return x; }
+  public static E LvMVar(int id) { var x = new E(25); x.A = id; return x; }
+  public static E LvSucc(E a) { var x = new E(21); x.Kids = new E[] { a }; return x; }
+  public static E LvMax(E a, E b) { var x = new E(22); x.Kids = new E[] { a, b }; return x; }
+  public static E LvIMax(E a, E b) { var x = new E(23); x.Kids = new E[] { a, b }; return x; }
+  public static E LvCons(E h, E t) { var x = new E(30); x.Kids = new E[] { h, t }; return x; }
+  public static E Sort(E l) { var x = new E(10); x.Kids = new E[] { l }; return x; }
+  public static E ConstL(int n, E ls) { var x = new E(4); x.A = n; x.Kids = new E[] { ls }; return x; }
   public int Tag; public long A; public long B; public E[] Kids;
   public E(int t) { Tag = t; }
   public static E Bvar(long i) { var e = new E(1); e.A = i; return e; }
@@ -36,7 +46,14 @@ public static class ENC {
   public static void Encode(byte[] d, ref int pos, E e, out int off) {
     if (e.Tag == 1) { off = pos; pos = Node(d, pos, 1, e.A, 0, 0); return; }
     if (e.Tag == 9) { off = pos; pos = Node(d, pos, 9, e.A, 0, 0); return; }
-    if (e.Tag == 4) { int nil; EncodeNil(d, ref pos, out nil); off = pos; pos = Node(d, pos, 4, e.A, nil, 0); return; }
+    if (e.Tag == 4) { int lv; Encode(d, ref pos, e.Kids != null ? e.Kids[0] : E.NilL(), out lv); off = pos; pos = Node(d, pos, 4, e.A, lv, 0); return; }
+    if (e.Tag == 10) { int lv; Encode(d, ref pos, e.Kids[0], out lv); off = pos; pos = Node(d, pos, 10, lv, 0, 0); return; }
+    if (e.Tag == 20) { off = pos; pos = Node(d, pos, 20, 0, 0, 0); return; }
+    if (e.Tag == 24 || e.Tag == 25) { off = pos; pos = Node(d, pos, e.Tag, e.A, 0, 0); return; }
+    if (e.Tag == 21) { int c; Encode(d, ref pos, e.Kids[0], out c); off = pos; pos = Node(d, pos, 21, c, 0, 0); return; }
+    if (e.Tag == 22 || e.Tag == 23) { int a, b; Encode(d, ref pos, e.Kids[0], out a); Encode(d, ref pos, e.Kids[1], out b); off = pos; pos = Node(d, pos, e.Tag, a, b, 0); return; }
+    if (e.Tag == 31) { off = pos; pos = Node(d, pos, 31, 0, 0, 0); return; }
+    if (e.Tag == 30) { int h, t; Encode(d, ref pos, e.Kids[0], out h); Encode(d, ref pos, e.Kids[1], out t); off = pos; pos = Node(d, pos, 30, h, t, 0); return; }
     if (e.Tag == 5) { int f, a; Encode(d, ref pos, e.Kids[0], out f); Encode(d, ref pos, e.Kids[1], out a); off = pos; pos = Node(d, pos, 5, f, a, 0); return; }
     if (e.Tag == 6) { int t, b; Encode(d, ref pos, e.Kids[0], out t); Encode(d, ref pos, e.Kids[1], out b); off = pos; pos = Node(d, pos, 6, t, b, 0); return; }
     if (e.Tag == 8) { int t, v, b; Encode(d, ref pos, e.Kids[0], out t); Encode(d, ref pos, e.Kids[1], out v); Encode(d, ref pos, e.Kids[2], out b); off = pos; pos = Node(d, pos, 8, t, v, b); return; }
@@ -48,6 +65,34 @@ public static class ENC {
 
 
 public static class REF {
+  // Nat 内建运算 id：50 succ, 51 add, 52 sub, 53 mul, 54 div, 55 mod,
+  //                  56 beq, 57 ble, 58 land, 59 lor, 60 xor, 61 shl, 62 shr
+  // Bool const id：70 true, 71 false
+  public static bool IsLit(E e) { return e.Tag == 9; }
+  public static E NatReduce(E e) {
+    E fn = e.Kids[0], arg = e.Kids[1];
+    if (fn.Tag == 4 && fn.A == 50 && IsLit(arg)) return E.Lit(arg.A + 1);
+    if (fn.Tag == 5 && fn.Kids[0].Tag == 4 && IsLit(fn.Kids[1]) && IsLit(arg)) {
+      int f = (int)fn.Kids[0].A;
+      long a = fn.Kids[1].A, b = arg.A;
+      switch (f) {
+        case 51: return E.Lit(a + b);
+        case 52: return E.Lit(a > b ? a - b : 0);
+        case 53: return E.Lit(a * b);
+        case 54: return E.Lit(b == 0 ? 0 : a / b);
+        case 55: return E.Lit(b == 0 ? a : a % b);
+        case 56: return E.Const(a == b ? 70 : 71);
+        case 57: return E.Const(a <= b ? 70 : 71);
+        case 58: return E.Lit(a & b);
+        case 59: return E.Lit(a | b);
+        case 60: return E.Lit(a ^ b);
+        case 61: return E.Lit(a << (int)b);
+        case 62: return E.Lit(a >> (int)b);
+      }
+    }
+    return null;
+  }
+
   public static E Head(E e) { while (e.Tag == 5) e = e.Kids[0]; return e; }
   public static List<E> Spine(E e) { var l = new List<E>(); while (e.Tag == 5) { l.Add(e.Kids[1]); e = e.Kids[0]; } l.Reverse(); l.Add(e); return l; }
   public static E Whnf(E e, int fuel) {
@@ -59,6 +104,8 @@ public static class REF {
     kind = 0;
     if (e.Tag == 5) {
       if (e.Kids[0].Tag == 6) { kind = 4; return Subst(e.Kids[0].Kids[1], e.Kids[1]); }
+      E natR = NatReduce(e);
+      if (natR != null) { kind = 6; return natR; }
       var sp = Spine(e);
       E h = sp[sp.Count - 1];
       if (h.Tag == 4 && h.A == 1) {
@@ -106,10 +153,32 @@ public static class REF {
 
 public static class GEN {
   static Random r;
+  public static E GenLv(int d) {
+    if (d <= 0) {
+      int k = r.Next(3);
+      if (k == 0) return E.LvZero();
+      return k == 1 ? E.LvParam(r.Next(5)) : E.LvMVar(r.Next(5));
+    }
+    int c = r.Next(5);
+    if (c == 0) return E.LvZero();
+    if (c == 1) return E.LvParam(r.Next(5));
+    if (c == 2) return E.LvMVar(r.Next(5));
+    if (c == 3) return E.LvSucc(GenLv(d - 1));
+    if (c == 4) return r.Next(2) == 0 ? E.LvMax(GenLv(d - 1), GenLv(d - 1)) : E.LvIMax(GenLv(d - 1), GenLv(d - 1));
+    return E.LvZero();
+  }
+  public static E GenLs(int d) {
+    int n = r.Next(3);
+    E acc = E.NilL();
+    for (int i = 0; i < n; i++) acc = E.LvCons(GenLv(d), acc);
+    return acc;
+  }
   public static E Atom() {
-    int k = r.Next(3);
+    int k = r.Next(5);
     if (k == 0) return E.Bvar(r.Next(3));
     if (k == 1) return E.Lit(r.Next(10));
+    if (k == 2) return E.ConstL(3, GenLs(1));
+    if (k == 3) return E.Sort(GenLv(2));
     return E.Const(3);
   }
   public static E MkC20(int dd) { return E.App(E.App(E.App(E.App(E.Const(20), Gen(dd)), Gen(dd)), Gen(dd)), Gen(dd)); }
@@ -166,7 +235,7 @@ public static class Runner {
   }
   static void SetQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
   static byte[] Build(E e, out int root) {
-    byte[] d = new byte[8192];
+    byte[] d = new byte[65536];
     int pos = 0;
     ENC.Encode(d, ref pos, e, out root);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
@@ -396,7 +465,7 @@ public static class Runner {
   }
 
   static byte[] Build2(E e1, E e2, out int r1, out int r2) {
-    byte[] d = new byte[16384];
+    byte[] d = new byte[65536];
     int pos = 0;
     ENC.Encode(d, ref pos, e1, out r1);
     ENC.Encode(d, ref pos, e2, out r2);
@@ -589,5 +658,30 @@ public static class Runner {
     bool exp = RefDefEqLazy2(e1, e2, 8, 16);
     Marshal.FreeHGlobal(o);
     return "a=" + Show(e1) + " b=" + Show(e2) + " got=" + got + " exp=" + exp;
+  }
+
+  public static string FuzzGo(byte[] blob, int n, int seed) {
+    GEN.Seed(seed);
+    int crashes = 0, bad = 0;
+    long maxLen = 0;
+    string firstBad = "";
+    for (int i = 0; i < n; i++) {
+      E e = GEN.Gen(4);
+      try {
+        int root; byte[] d = Build(e, out root);
+        int tbl = d.Length - 32;
+        IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+        for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+        Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+        ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((200 << 1) | 1)) >> 1;
+        if ((long)len > maxLen) maxLen = (long)len;
+        if (len > 60000) { bad++; if (firstBad.Length == 0) firstBad = "len overflow at case " + i + " e=" + Show(e); }
+        Marshal.FreeHGlobal(o);
+      } catch (Exception ex) {
+        crashes++;
+        if (firstBad.Length == 0) firstBad = "exception at case " + i + ": " + ex.Message;
+      }
+    }
+    return "fuzz n=" + n + " crashes=" + crashes + " bad=" + bad + " maxLen=" + maxLen + (firstBad.Length > 0 ? " first=" + firstBad : "");
   }
 }
