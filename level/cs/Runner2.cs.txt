@@ -843,4 +843,41 @@ public static class Runner {
     }
     return sb.ToString();
   }
+
+  public static string TraceCase(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= index; i++) { e = GEN.Gen(3); }
+    var sb = new StringBuilder();
+    sb.AppendLine("expr: " + Show(e));
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    for (int fuel = 0; fuel <= 8; fuel++) {
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      long nr = (long)(rf(1) >> 1);
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 24 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      sb.AppendLine("asm fuel " + fuel + ": len=" + len + " root=" + nr + " tags=" + got);
+    }
+    Marshal.FreeHGlobal(o);
+    E r = e;
+    for (int fuel = 0; fuel < 12; fuel++) {
+      sb.AppendLine("ref step " + fuel + ": tags=" + Tags(r));
+      E s = REF.Step(r);
+      if (s == null || Tags(s) == Tags(r)) break;
+      r = s;
+    }
+    sb.AppendLine("ref final: " + Tags(r));
+    return sb.ToString();
+  }
+  static int TypeTags(E e, StringBuilder sb) {
+    if (e.Tag == 5) { TypeTags(e.Kids[0], sb); TypeTags(e.Kids[1], sb); } 
+    else if (e.Kids != null) { foreach (var k in e.Kids) TypeTags(k, sb); }
+    sb.Append(e.Tag).Append(',');
+    return 0;
+  }
 }

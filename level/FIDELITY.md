@@ -396,3 +396,28 @@ expTags     = 31,4,1,6
 1. 修 seed42 proj 失配（回归要先全绿再继续其它改动）；
 2. 重新以「每次改动后立刻跑单 seed 回归」的方式加深度感知替换；
 3. 再回到 EnvGo case1/2。
+
+## 17. seed42 proj 失配的逐步轨迹（本轮已定位到「第 3 步后输出错乱」）
+
+用新增的 `Runner.TraceCase(seed=42, index=85)` 逐步对照（asm 用 fuel=0..8 反复重跑，
+ref 用 `REF.Step` 逐步推进）：
+
+```
+expr: (proj0 ((c30 (c10 ...)) (((c10 4) (let c3)) ((((c20 4) (let c3)) (fn v0)) (fn v0)))))
+
+asm fuel2: len=288  tags=31,4,1,6,31,4,1,6,5      ← 与 ref step2 一致 ✓
+asm fuel3: len=512  tags=31,4,9,5,31,4,25,20,21,...  ✗ 回到原始表达式结构
+asm fuel4..8: len=224 tags=31,4,31,4,1,6,6         ✗ 卡住
+
+ref step1: tags=...（proj 命中）
+ref step2: 31,4,1,6,31,4,1,6,5   （App(lam(bvar), lam(bvar))）
+ref step3: 31,4,1,6              （lam(bvar)）
+ref final: 31,4,1,6
+```
+
+结论：proj 步骤本身正确（fuel2 与 ref step2 完全一致），
+失配发生在**紧接着的 beta 步骤之后**：第 3 步输出突然变成 512 字节、且内容回到原始表达式形态，
+说明 whnf 循环在 buffer A/B 交替时的 **输入基址/根偏移** 在某一步后用错了。
+
+下一步：给 whnf 循环加「每步 ibase/root/obase/stepKind」调试输出（或在 C# 里逐步调
+`l_exprStepBaT`），锁定是 buffer 交替还是 betaT 返回的 root/len 问题。
