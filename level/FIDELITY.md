@@ -879,3 +879,23 @@ asm 鏈€缁堥」鏄?`App(Sort, ...)`鈥斺€旀妸 **Sort锛堢被鍨嬶級�
 鍠傚弬鏁版椂**椤哄簭鎴栭厤瀵归敊浜?*锛堟妸鏌愪釜 sort 瀹炲弬濉炶繘浜嗘湡鏈?lambda 鐨勪綅缃級銆?
 ### 涓嬩竴杞?
 妫€鏌?iota 鐨?`majorPos` 涓?iotaFinal 鐨勫搴斿叧绯伙紙灏ゅ叾 c20 閮ㄥ垎搴旂敤 + major 涓?`Sort` 鐨勬儏褰級锛?骞跺湪 iota 閲屾妸 `(nparams, nmotives, nminors, nfields, majorPos, argN)` 鍏ㄩ儴璁板埌鍐呭瓨 dump 鍑烘潵鏍稿銆?
+
+## 40. case8 鏈€缁堥」 App(Sort,(c1 60)) 鐨勬帹鏂細beta 鍙傛暟椤哄簭鐤戜技鍙嶄簡
+
+浠?fuel=1 鐨勬爲鍙帹鍑?iota 瀹為檯鏀跺埌鐨勫弬鏁帮紙kernel 璇箟锛夛細
+
+```
+root = App(App(App(c10, (c1 60)), Sort), n864)
+spine 瀹炲弬 first-to-last = [(c1 60), Sort, n864]
+nparams=2 -> params = [(c1 60), Sort]
+major = n864锛沵ajor args first-to-last = [(c1 60), Sort, (c1 71), 3]
+nparams(ctor C20)=2 -> fields = [(c1 71), 3]
+鎵€浠?iota 搴斾緷娆″簲鐢? (c1 60), Sort, (c1 71), 3
+```
+
+鑰?asm 鏈€缁堝緱鍒?`App(Sort, (c1 60))`锛岀瓑浠蜂簬 body `App(v2, v3)`锛堝弬鏁版暣浣撳弽搴忥級锛?鎴?betaRev 鎶婂疄鍙傛寜**浠庡悗寰€鍓?*鍠傜粰浜?lambda銆?
+娉ㄦ剰 iota 鐨勫疄鍙傞『搴忥紙iotaFinal锛変笌 betaRev 鐨勫疄鍙傞『搴忥紙涔熸潵鑷?spineArgs 鍙嶈浆锛?鏄袱鏉＄嫭绔嬭矾寰勶紱**shape 娴嬭瘯 17鈥?1 璇佹槑 betaRev 椤哄簭姝ｇ‘**锛屾墍浠ュ珜鐤戦泦涓湪
+iota 鐨?kernel 椋庢牸 app 寰幆鍠傚弬椤哄簭锛坕otaFinal[0] 鏄惁鐪熺殑鏄涓€涓弬鏁帮級銆?
+### 涓嬩竴杞?
+鍦?iota 鐨?app 寰幆閲屾妸 `iotaFinal[0..3]` 涓?`brAcc/brPtr` 璁板埌鍏ㄥ眬骞跺湪 whnf(fuel=2) 鍚庤鍙栵紝
+鐩存帴纭瀹為檯鍠傚弬椤哄簭銆?
