@@ -760,3 +760,37 @@ case1: Nat.add (succ 0) 3     -> len=800 root tag=5 a=192  锛圓pp锛屽綊绾�
 璇存槑 delta 宸茬粡姝ｇ‘锛屽墿涓嬬殑鍗＄偣鍦ㄧ 3 姝ヤ互鍚庯紙betaRev/iota 鍦ㄧ湡瀹炶〃涓婏級銆?
 ### 涓嬩竴杞?
 鐢?RingTrace 椋庢牸瀵?EnvGo case1 鍋氶€愭锛堟瘡 fuel锛夊鐓э紝瀹氫綅鐪熷疄鐜涓嬬涓€涓敊璇楠ゃ€?
+
+## 34. 閲嶅ぇ鍙戠幇锛歀ean 鐨?rec 瑙勫垯 rhs 鏄?lambda 鍖呰９鐨勶紝kernel 鐢ㄣ€屾嫾 App銆嶅疄鐜?iota
+
+浠庡鍑烘暟鎹В鐮?`Nat.rec` 鐨勪袱鏉¤鍒?rhs锛屽彂鐜板畠浠槸 **lambda 鍖呰９**鐨勶細
+
+```
+zero rule rhs: lam(motive, lam(mz, lam(minors..., lam(fields..., body))))
+succ rule rhs: ... 鍚屾牱缁撴瀯
+```
+
+瀵圭収 Lean 鍐呮牳婧愮爜 `kernel/inductive.h::inductive_reduce_rec`锛?
+```
+rhs = instantiate_lparams(rule.rhs, ...)
+rhs = mk_app(rhs, nparams + nmotives + nminors, rec_args.data())   // 鍙傛暟/鍔ㄦ満/娆″墠鎻?nparams = major_args.size() - rule.nfields
+rhs = mk_app(rhs, nfields, major_args.data() + nparams)            // 瀛楁
+if extra: rhs = mk_app(rhs, nextra, rec_args + major_idx + 1)      // major 涔嬪悗鐨勯澶栧疄鍙?return rhs   // 涔嬪悗鐢?whnf 鐨?beta 姝ラ娑堝寲杩欎簺 lambda
+```
+
+鑰屼笖 `mk_rec_rules` 閲岀‘瀹炲啓鐫€锛?`comp_rhs = mk_lambda(m_params, mk_lambda(Cs, mk_lambda(minors, mk_lambda(b_u, e_app))))`
+
+**鍗?rhs 鐨?binder 椤哄簭鏄?[params, motives, minors, fields]锛屼笉鍚?major**銆?
+### 瀵?asm 鐨勫奖鍝嶏紙閲嶈锛?
+鎴戜滑褰撳墠 iota 鏄€岀洿鎺ユ妸 bvar 鏇挎崲鎴愬疄鍙傚啀鎷?rhs body銆嶁€斺€旇繖瀵?*鍚堟垚璇枡**姝ｇ‘锛堟垜浠殑瑙勫垯 rhs 涓嶆槸 lambda锛夛紝
+浣嗗**鐪熷疄 Lean 琛?*瀹屽叏閿欒锛氱湡瀹?rhs 鏄?lambda锛屽繀椤诲儚 kernel 涓€鏍凤細
+
+```
+result = App( ...App(App(App(App(rhs, params...), motives...), minors...), fields...), extra...)
+```
+鐒跺悗浜ょ粰 whnf 鐨?beta 姝ラ褰掔害銆?
+杩欎篃瑙ｉ噴浜嗙湡瀹炵幆澧?case1/2 涓轰粈涔堝仠鍦ㄥ惈 `proj` 鐨勬€」涓婏細瑙勫垯鏇挎崲鎶?lambda 褰撴暟鎹浛鎹㈠潖浜嗐€?
+### 涓嬩竴杞疄鐜拌鍒?
+1. asm iota 鏀逛负銆屾嫹 rhs锛堟暣妫?lambda锛? 渚濇鎷?App锛坧arams, motives, minors, fields, extra锛夈€嶏紱
+2. 鍚堟垚璇枡鐨勮鍒?rhs 鏀规垚 lambda 鍖呰９褰㈠紡锛堜笌 kernel 涓€鑷达級锛屽弬鐓у疄鐜板悓姝ワ紙REF 闇€瑕?betaRev锛夛紱
+3. 璺戝叏閮ㄥ洖褰?+ EnvGo銆?

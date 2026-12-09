@@ -732,7 +732,7 @@ public static class Runner {
   static void WQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
   static long LeanNameHash(string s) { long acc = 0; foreach (char c in s) acc = (acc * 131 + c) % 1000000007; return acc; }
 
-  public static string EnvGo(byte[] blob, int whnfOff, int rootOff, int byteOff, string path) {
+  public static string EnvGo(byte[] blob, int whnfOff, int rootOff, int byteOff, string path, int ringNOff, int ringIOff) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
     string[] lines = System.IO.File.ReadAllLines(path);
     string hex = "";
@@ -811,6 +811,7 @@ public static class Runner {
     WQ(d, hdr + 32, natChain); WQ(d, hdr + 40, 0); WQ(d, hdr + 48, 0); WQ(d, hdr + 56, 0);
     int tbl = hdr;
     var sb = new StringBuilder();
+    bool[] okFlags = new bool[cases.Count];
     long[] expected = new long[] { 5, 4, 5 };
     for (int i = 0; i < cases.Count; i++) {
       IntPtr o = Marshal.AllocHGlobal(24 + pos);
@@ -821,6 +822,7 @@ public static class Runner {
       long tag = 0, val = 0;
       if (len >= 32) { tag = (long)(bf((ulong)((outRoot << 1) | 1)) >> 1); val = (long)(bf((ulong)(((outRoot + 8) << 1) | 1)) >> 1); }
       bool ok = len == 32 && tag == 9 && (i >= expected.Length || val == expected[i]);
+      if (i < okFlags.Length) okFlags[i] = ok;
       sb.AppendLine("case " + i + ": len=" + len + " tag=" + tag + " val=" + val + (ok ? " OK" : " BAD"));
       var dump = new StringBuilder();
       for (int t = 0; t < (int)len && t < 24 * 32; t += 32) {
@@ -830,6 +832,34 @@ public static class Runner {
       }
       sb.AppendLine("  first24=" + dump);
       Marshal.FreeHGlobal(o);
+    }
+    if (ringNOff >= 0) {
+      Fn1 rn = P2(codeBase, ringNOff); Fn1 ri = P2(codeBase, ringIOff);
+      for (int ci = 0; ci < cases.Count; ci++) {
+        if (okFlags[ci]) continue;
+        for (int fuel = 1; fuel <= 6; fuel++) {
+          IntPtr o3 = Marshal.AllocHGlobal(24 + pos);
+          for (int kk = 0; kk < 24 + pos; kk++) Marshal.WriteByte(o3, kk, 0);
+          Marshal.Copy(d, 0, IntPtr.Add(o3, 24), pos);
+          ulong l3 = fn(o3, (ulong)((cases[ci] << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+          long r3 = (long)(rf(1) >> 1);
+          var ts = new StringBuilder();
+          for (int t = 0; t < (int)l3 && t < 16 * 32; t += 32) ts.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+          long rnN = (long)(rn(0) >> 1);
+          var rgs = new StringBuilder();
+          for (int kk = 0; kk < rnN; kk++)
+            rgs.Append("[" + (long)(ri((ulong)(((kk * 8 + 1) << 1) | 1)) >> 1) + ":" + (long)(ri((ulong)(((kk * 8 + 2) << 1) | 1)) >> 1) + ">r" + (long)(ri((ulong)(((kk * 8 + 5) << 1) | 1)) >> 1) + "] ");
+          sb.AppendLine("  trace case" + ci + " fuel=" + fuel + " len=" + l3 + " root=" + r3 + " tags=" + ts);
+          sb.AppendLine("    ring: " + rgs);
+          if (fuel == 5) {
+            byte[] ob = new byte[l3];
+            for (int kk = 0; kk < (int)l3; kk++) ob[kk] = (byte)((int)(bf((ulong)((kk << 1) | 1))) >> 1);
+            for (int t = 0; t + 32 <= (int)l3 && t < 32 * 32; t += 32)
+              sb.AppendLine("      n" + t + ": tag=" + Rd8(ob, t) + " a=" + Rd8(ob, t + 8) + " b=" + Rd8(ob, t + 16) + " c=" + Rd8(ob, t + 24));
+          }
+          Marshal.FreeHGlobal(o3);
+        }
+      }
     }
     return "env cases=" + cases.Count + "\n" + sb.ToString();
   }
