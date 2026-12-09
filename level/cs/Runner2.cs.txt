@@ -163,10 +163,25 @@ public static class REF {
     }
     return null;
   }
+  public static E Lift(E e, int k) { return LiftD(e, k, 0); }
+  static E LiftD(E e, int k, int depth) {
+    if (e.Tag == 1) { return e.A >= depth ? E.Bvar(e.A + k) : e; }
+    if (e.Tag == 5) return E.App(LiftD(e.Kids[0], k, depth), LiftD(e.Kids[1], k, depth));
+    if (e.Tag == 6) return E.Lam(LiftD(e.Kids[0], k, depth), LiftD(e.Kids[1], k, depth + 1));
+    if (e.Tag == 7) { var x = new E(7); x.Kids = new E[] { LiftD(e.Kids[0], k, depth), LiftD(e.Kids[1], k, depth + 1) }; return x; }
+    if (e.Tag == 8) { var x = new E(8); x.Kids = new E[] { LiftD(e.Kids[0], k, depth), LiftD(e.Kids[1], k, depth), LiftD(e.Kids[2], k, depth + 1) }; return x; }
+    if (e.Tag == 11) return E.Proj(e.B, LiftD(e.Kids[0], k, depth));
+    if (e.Kids != null) {
+      var arr = new E[e.Kids.Length];
+      for (int i = 0; i < arr.Length; i++) arr[i] = LiftD(e.Kids[i], k, depth);
+      var x = new E(e.Tag); x.A = e.A; x.B = e.B; x.Kids = arr; return x;
+    }
+    return e;
+  }
   public static E Subst(E body, E arg) { return SubstD(body, arg, 0); }
   public static E SubstD(E body, E arg, int depth) {
     if (body.Tag == 1) {
-      if (body.A == depth) return arg;
+      if (body.A == depth) return depth == 0 ? arg : Lift(arg, depth);
       if (body.A > depth) return E.Bvar(body.A - 1);
       return body;
     }

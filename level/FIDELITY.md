@@ -1057,3 +1057,24 @@ seed42 case2, whnf fuel=2: argCopies=2: (d=1, off=1728) (d=0, off=1824)
 1. 鍦?asm 鐨?subst 鍒嗘敮锛氳褰曞綋鍓?depth d锛屾嫹璐濆疄鍙傛椂鎶?`substDepth` 褰掗浂骞惰缃?`liftAmt=d`锛?   鍙跺瓙 bvar 鍙戝皠鏃惰嫢 `idx >= substDepth` 鍒?`idx += liftAmt`锛?2. **REF 鍚屾**锛歚SubstD` 鍦?`idx == depth` 鏃惰繑鍥?`Lift(arg, depth)`锛堣嚜鐢卞彉閲忓姞 depth锛夛紱
 3. 璺戜笁 seed + ShapeTest 楠岃瘉銆?
 杩欓渶瑕佷袱渚у悓鏃舵敼锛屼笂涓€杞彧鏀逛簡 asm 鎵€浠ュ彉宸紱鏈疆璧峰繀椤绘垚瀵逛慨鏀广€?
+
+## 50. lift锛堟彁鍗囷級涓や晶鍚屾瀹炵幇 鈥斺€?seed12345 涓?seed1 鍏ㄨ繃
+
+鎸変笂涓€杞柟妗堟垚瀵瑰疄鐜帮細
+
+**asm**锛?- subst 鍒嗘敮鎷疯礉瀹炲弬鏃讹細`liftAmt = substDepth`锛宍substDepth = 0`锛屾嫹璐濆悗鎭㈠锛?- 鍙跺瓙 bvar 鍙戝皠锛歚idx >= substDepth` 鏃?`idx += liftAmt`銆?
+**REF**锛?- 鏂板 `Lift/LiftD`锛堣嚜鐢?bvar 鍔?k锛宐inder 娣卞害鍐呬笉鍙橈級锛?- `SubstD` 鍦?`idx == depth` 鏃惰繑鍥?`Lift(arg, depth)`銆?
+### 缁撴灉
+
+```
+seed12345: 200/200 鉁?seed1:     200/200 鉁?seed42:    112/200锛堝墿 1 渚嬶紝case 112锛?ShapeTest: 30/30 鉁?```
+
+### seed42 case112 鏂板舰鎬?
+```
+exp: (v1 6) 闀垮害 96
+got: 鍓?3 涓妭鐐?(bvar1, lit6, app) 涓庢湡鏈涘畬鍏ㄤ竴鑷达紝浣嗘€婚暱搴?1120
+```
+
+鍗崇粨鏋滃墠缂€姝ｇ‘銆?*灏鹃儴澶氬嚭绾?32 涓妭鐐?*鈥斺€斿儚鏄煇姝ラ鍦ㄥ啓姝ｇ‘缁撴灉鍚庡張杩藉姞浜嗗唴瀹?锛堝彲鑳芥槸 betaRev 鐨勫疄鍙傚惊鐜敤浜嗚繃澶х殑璁℃暟锛屾垨 nocopy 璺緞閲嶅鎷疯礉锛夈€?
+### 涓嬩竴杞?
+瀵?case112 閫?fuel 鐪嬪熬閮ㄨ妭鐐圭殑鏉ユ簮锛屾鏌?betaRev 鐨?`brPtr`/`brK` 涓?iota 鐨勮鏁版槸鍚︿簰鐩告薄鏌撱€?

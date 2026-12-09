@@ -67,6 +67,7 @@ ncProj: resq 1
 iotaMiss2: resq 1
 curBase: resq 1
 substDepth: resq 1
+liftAmt: resq 1
 dArgN: resq 1
 dArgDepth: resq 8
 dArgOff: resq 8
@@ -478,6 +479,11 @@ copyNode:
         mov     rax, [rel subst]
         mov     qword [rel subst], 0
         push    rax
+        ; 实参拷贝：depth 归零、lift=d
+        mov     rax, [rel substDepth]
+        mov     [rel liftAmt], rax
+        push    rax
+        mov     qword [rel substDepth], 0
         ; 记录：实参拷贝时的 depth 与偏移（前 8 次）
         mov     rax, [rel dArgN]
         cmp     rax, 8
@@ -498,6 +504,9 @@ copyNode:
         call    copyNode
         pop     r9
         mov     [rel curBase], r9
+        pop     rdx
+        mov     [rel substDepth], rdx
+        mov     qword [rel liftAmt], 0
         mov     rdx, rax
         pop     rax
         mov     [rel subst], rax
@@ -554,8 +563,13 @@ copyNode:
         call    emit4
         jmp     .fin
 .bvar_emit:
-        mov     rax, 1
         mov     rdx, [rbx+8]
+        mov     r11, [rel substDepth]
+        cmp     rdx, r11
+        jb      .bvar_emit2
+        add     rdx, [rel liftAmt]
+.bvar_emit2:
+        mov     rax, 1
         xor     ecx, ecx
         xor     r8d, r8d
         call    emit4
