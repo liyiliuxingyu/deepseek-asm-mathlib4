@@ -602,3 +602,32 @@ seed=42 仍 1 例失败，但症状前移：
 
 seed42 第 86 例现在只差「多一层 lam」：检查 betaT `.app_lam` 取 body（[fn+16]）
 与实参（[root+16]）在**输入是上一步输出缓冲**时是否指向了正确节点。
+## 26. 第 3 步的真正输出：lam(fn.type, arg) —— betaT 拷错对象
+
+修复 betaLen 后重新 dump（whnf2 与 whnf3 的完整节点表）：
+
+```
+whnf2 输入树（正确）:
+  n0 nil, n32 const(name=0), n64 bvar, n96 lam(type=n32, body=n64)
+  n128 nil, n160 const, n192 bvar, n224 lam(type=n160, body=n192)
+  n256 app(n96, n224)
+
+whnf3 输出（错误）:
+  p0 nil, p32 const, p64 nil, p96 const, p128 bvar, p160 lam(type=p96,body=p128)
+  p192 lam(type=p32, body=p160)   <-- 结果 = lam(fn 的 type, arg)
+```
+
+即期望 `beta(App(lam,lam)) = arg = lam(const,bvar0)`（4 节点 128 字节），
+实际得到 **lam(fn.type, arg)**（7 节点 224 字节）——多包的那层正是**函数 lam 的类型**。
+
+ring 也印证：step2 kind=4(beta) 输出 len=224，newRoot=192；
+step3 在同一棵树上 nocopy（nc=1）后停止 → 最终 224。
+
+结论：betaT 的 `.app_lam` 在「输入来自上一步输出缓冲」时多拷贝了 fn 的类型/外壳。
+但同样的两节点树单独作为输入时是正确的（ShapeTest 的 17 例全过），
+所以差异只与「树在 whnfA/whnfB 输出缓冲中」这一状态有关（可能与 curBase/数组基址或之前步骤残留状态有关）。
+
+### 下一轮
+
+在 betaT 的 `.app_lam` 里临时把 `[r12]`（fn tag）、`[r12+16]`（body）记录到 ring 的空闲槽；
+确认读取到的 fn 节点是否正确（尤其 fn 的 type/body 偏移是否指向本缓冲）。

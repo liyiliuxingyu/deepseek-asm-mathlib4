@@ -1011,6 +1011,13 @@ public static class Runner {
     sb.AppendLine("whnf2: len=" + len1 + " root=" + root1);
     for (int t = 0; t + 32 <= (int)len1; t += 32)
       sb.AppendLine("  n" + t + ": tag=" + Rd8(out1, t) + " a=" + Rd8(out1, t + 8) + " b=" + Rd8(out1, t + 16) + " c=" + Rd8(out1, t + 24));
+    ulong len3 = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((3 << 1) | 1)) >> 1;
+    long root3 = (long)(rf(1) >> 1);
+    byte[] out3 = new byte[len3];
+    for (int k = 0; k < (int)len3; k++) out3[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+    sb.AppendLine("whnf3: len=" + len3 + " root=" + root3);
+    for (int t = 0; t + 32 <= (int)len3; t += 32)
+      sb.AppendLine("  p" + t + ": tag=" + Rd8(out3, t) + " a=" + Rd8(out3, t + 8) + " b=" + Rd8(out3, t + 16) + " c=" + Rd8(out3, t + 24));
     // 第二对象：原对象 + 输出树副本（表偏移不变）
     int T = ((d.Length + 63) / 64) * 64;
     int total = T + (int)len1 + 64;
