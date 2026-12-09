@@ -1094,3 +1094,20 @@ fuel=2: asm len=9440 root=9408锛況ef len=... 灏?fuel=3: asm = 浠嶅湪鍓?la
 2. major 澶村繀椤绘槸 ctor锛?0/30/40锛夛紱鎸夈€岃鍒欒〃銆嶅彇 rhs 鐨?*鏅€氬舰寮?*锛圓pp(v1,v0) / v0 / ...锛夛紱
 3. 瀹炲弬椤哄簭 = [rec 鍓?nparams 涓猐 + [major args 涓墠 nfields 涓紙璺宠繃 major 鑷韩鐨?nparams锛塢 + [major 涔嬪悗鐨勯澶栧疄鍙俔锛?4. 鐢?beta 鎶?rhs 搴旂敤鍒拌繖浜涘疄鍙備笂锛堝鐢?BetaRev锛夈€?
 杩欐牱 REF 涓?asm 閮芥槸閫氱敤瀹炵幇锛屽樊鍒嗘祴璇曟墠鏈夋剰涔夈€?
+
+## 52. 閫氱敤 REF iota 灏濊瘯锛氬洖閫€锛堜笌 asm 鐨勪弗鏍?arity 瀹堝崼涓嶄竴鑷达級
+
+鎸?kernel 璇箟瀹炵幇閫氱敤 REF iota锛坧arams/motives/minors/fields/extra 鏀堕泦 + beta锛夛紝
+骞惰ˉ涓?extra args 鐨勫簲鐢ㄣ€傜粨鏋滐細
+
+```
+seed12345: 浠?200/200 閫€鍖栧埌 case8 澶辫触
+seed42/1/3/777: 涔熷嚭鐜版棭鏈熷け璐?鍘熷洜锛歊EF 閫氱敤鐗堜細鍦?asm 鍥?arity 瀹堝崼锛坣params+nfields == major args 绛夛級鑰?nocopy 鐨勫舰鎬佷笂缁х画褰掔害锛?涓や晶鑳藉姏闈笉涓€鑷?鈫?澶遍厤
+```
+
+宸插洖閫€鍒颁笂涓€鐗?REF锛坰eed12345 200/200銆乻eed1 200/200銆乻eed42 112/113锛夈€?
+### 鏁欒涓庝笅涓€杞柟鍚?
+REF 蹇呴』**閫愭潯闀滃儚 asm 鐨勫畧鍗潯浠?*锛堣€屼笉鏄悊鎯?kernel 璇箟锛夋墠鑳戒綔涓哄悎鎴愯鏂欑殑鍙傜収锛?
+1. 鍦?REF 閲屽疄鐜颁笌 asm 鐩稿悓鐨?arity 妫€鏌ワ細`nparams + nfields == majorArgsCount`銆?   `spineN >= nparams+nmotives+nminors+1`锛?2. 鍙湁閫氳繃瀹堝崼鏃舵墠鍋?iota锛涘惁鍒?REF 涔熻繑鍥?null锛堜笌 asm nocopy 瀵归綈锛夈€?
+### 涓嬩竴杞?
+鎶?asm 鐨勫畧鍗潯浠堕€愭潯缈昏瘧杩?REF 閫氱敤 iota锛屽啀璺戜簲 seed銆?
