@@ -29,6 +29,8 @@ fieldCnt: resq 1
 obase:   resq 1
 obaseOverride: resq 1
 noCopy:  resq 1
+dbgRing: resq 128
+dbgRingN: resq 1
 headNode: resq 1
 deepHits: resq 1
 deepEnter: resq 1
@@ -1999,6 +2001,7 @@ l_exprWhnfBaT:
         sub     rsp, 8
         mov     r15, r9
         shr     r15, 1
+        mov     qword [rel dbgRingN], 0
         mov     r13, rcx
         lea     r12, [rcx+24]
         mov     rax, [rel tblForce]
@@ -2042,9 +2045,37 @@ l_exprWhnfBaT:
         mov     rdx, rbx
         shl     rdx, 1
         or      rdx, 1
+        push    rcx
+        push    rdx
         call    l_exprStepBaT
+        pop     rdx
+        pop     rcx
         mov     qword [rel obaseOverride], 0
         mov     qword [rel tblForce], 0
+        ; 记录：输入基址、输入根偏移、返回长度、stepKind、noCopy、新根
+        mov     r9, [rel dbgRingN]
+        cmp     r9, 15
+        jae     .no_ring
+        shl     r9, 6
+        lea     r10, [rel dbgRing]
+        mov     [r10 + r9 + 0], rcx
+        mov     [r10 + r9 + 8], rbx
+        mov     [r10 + r9 + 16], rax
+        mov     r11, [rel stepKind]
+        mov     [r10 + r9 + 24], r11
+        mov     r11, [rel noCopy]
+        mov     [r10 + r9 + 32], r11
+        mov     r11, [rel betaRootVal]
+        mov     [r10 + r9 + 40], r11
+        ; 输入根的 tag 与 a（用于调试）
+        mov     r11, [rcx+24]
+        mov     r11, [r11 + rbx]
+        mov     [r10 + r9 + 48], r11
+        mov     r11, [rcx+24]
+        mov     r11, [r11 + rbx + 8]
+        mov     [r10 + r9 + 56], r11
+        inc     qword [rel dbgRingN]
+.no_ring:
         shr     rax, 1
         mov     [rel whnfLen], rax
         mov     r10, [rel betaRootVal]
@@ -2083,6 +2114,20 @@ l_whnfByte:
         lea     rax, [rax*2+1]
         ret
 
+l_dbgRingN:
+        mov     rax, [rel dbgRingN]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgRingI:
+        shr     rcx, 1
+        cmp     rcx, 63
+        jbe     .ri_ok
+        mov     rcx, 63
+.ri_ok:
+        lea     rax, [rel dbgRing]
+        mov     rax, [rax + rcx*8]
+        lea     rax, [rax*2+1]
+        ret
 l_dbgRootRaw:
         mov     rax, [rel dbgRoot]
         lea     rax, [rax*2+1]

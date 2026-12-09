@@ -421,3 +421,25 @@ ref final: 31,4,1,6
 
 下一步：给 whnf 循环加「每步 ibase/root/obase/stepKind」调试输出（或在 C# 里逐步调
 `l_exprStepBaT`），锁定是 buffer 交替还是 betaT 返回的 root/len 问题。
+## 18. whnf 逐步调试（每步 ring 记录）
+
+在 whnf 循环里加了 6 字段 ring（dbgRing：输入 ba、输入 root、返回长度、stepKind、noCopy、新 root），
+用 Runner.RingTrace 输出。seed42 第 86 例的结果：
+
+```
+step0: kind=3(proj)  root=2560 in=obj   -> newRoot=1728 len 1760
+step1: kind=2(iota)  root=1728 in=A     -> newRoot=256  len 288      <- 与 ref step2 一致
+step2: kind=4(beta)  root=256  in=B     -> newRoot=480  len 512      <- 错：应只剩 lam(96)
+step3: kind=4(beta)  root=480  in=A     -> nc=1 len 224              <- 卡住
+```
+
+即：**proj 和 iota 都正确**，第一个错误步骤是 step2 —— 对 App(lam, lam) 做 beta 时
+输出 512 字节（而不是 lam 的 96 字节）。ref 相同输入一步得到 lam（96）。
+
+这说明问题在 betaT 的 .app_lam / copyNode subst 路径；合成语料里的 App(lam,arg) 用例却全过，
+差异可能在「lam 的 type 里含 binder/大结构」时 copyNode 读取被替换实参的基址。
+
+### 下一轮
+
+构造直接用例：App(Lam(type=含 binder 的大表达式, body=bvar0), Lam(...))，
+对照 asm 与参照，锁定 betaT/copyNode 在「lam 类型含 binder」时的错误；修好后跑完整回归。
