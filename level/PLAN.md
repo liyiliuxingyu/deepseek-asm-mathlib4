@@ -414,3 +414,30 @@ seed=12345, 1 → whnf 200/200 | lazy 200/200 | full 200/200
 
 惰性版升级为**单侧按需 whnf**（先试 A 侧，A 不动才试 B）+ **delta 专用 approx 预算**：
 需要 stepT/各入口报告「这一步是不是 delta」，参照侧加对应的 `RefStepKind`。
+
+## R4 达成：单侧按需 whnf + delta 专用 approx
+
+### 实现
+
+- 各归约入口报告 **stepKind**：1=delta、2=iota、3=proj、4=beta、5=zeta，stepT 入口清零；
+- 新增 `l_exprIsDefEqLazy2BaT`：
+  1. 先 `defCmp` 结构比较；
+  2. 失配时**只对 A 侧**跑一步 whnf；A 不动才试 B 侧（Lean 式单侧按需）；
+  3. 若这步是 **delta**，消耗 `approx` 预算（16）；预算耗尽即返回 false；
+  4. 总深度上限 8。
+- 参照实现：`REF.StepK(e, out kind)`（Step 改为委托它，行为不变）+ `RefDefEqLazy2`。
+
+### 关于 binder alpha
+
+节点编码里 binder 只有 type/body/info 三个字段，**没有名字**；bvar 用相对下标。
+因此本项目语料里 alpha 等价退化为结构相等（同下标即同变量），
+真正的「不同名字等价」在这个编码下无法表达——已在文档中如实记录，而不是假装实现了它。
+
+### 验证（7 个 seed × 200 例）
+
+```
+seed=12345,1,2,3,42,777,1234
+  whnf 200/200 | lazy(双侧) 200/200 | lazy2(单侧+approx) 200/200
+```
+
+最小探针：`app(c1,47)` vs `app(lit7,47)` → 1（必须走一步 delta 才发现相等，且消耗 1 次 approx）。

@@ -140,3 +140,17 @@ major 形如 `C20 p1 p2 f1 f2`、proj 结构 2 params + 3 fields。
 ```powershell
 .\cs\run_differential.ps1 -Nasm <nasm.exe> -Cases 200 -Seeds 12345,1,2,3,42,777,1234,99999
 ```
+
+## 惰性 v2（单侧按需 + approx）
+
+`l_exprIsDefEqLazy2BaT`：结构比较 → 只试 A 侧一步 → A 不动再试 B → delta 步消耗 approx（16）→ 深度 8。
+
+| 差分 | 结果 |
+|---|---|
+| whnf | 200/200 × 7 seed |
+| 惰性 v1（双侧） | 200/200 × 7 seed |
+| 惰性 v2（单侧 + approx） | 200/200 × 7 seed |
+
+表：两个 ctor（C20 nparams=2/nfields=2、D30 nparams=1/nfields=1），proj 含越界用例。
+
+注意：binder 的 alpha 等价在当前节点编码下退化为结构相等（无名字字段），未单独实现。

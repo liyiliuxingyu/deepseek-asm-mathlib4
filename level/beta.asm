@@ -61,6 +61,8 @@ lzTblOrig: resq 1
 lzCtorName: resq 1
 lzNparams: resq 1
 lzNfields: resq 1
+stepKind: resq 1
+lzApprox: resq 1
 dqA: resq 1
 dqB: resq 1
 defArena: resb 65536
@@ -107,6 +109,7 @@ subst:   resq 1
         global l_pRootTag
         global l_exprIsDefEqBaT
         global l_exprIsDefEqLazyBaT
+        global l_exprIsDefEqLazy2BaT
         global l_recLookups
         global l_recFound
         global l_pStructTag
@@ -944,6 +947,119 @@ l_exprIsDefEqLazyBaT:
         pop     rbx
         ret
 
+
+; ---------------------------------------------------------------- 惰性 is_def_eq v2（单侧按需 + approx）
+; rcx = ba, rdx = offA(boxed), r8 = offB(boxed), r9 = tbl(boxed) -> boxed 1/0
+l_exprIsDefEqLazy2BaT:
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp, 8
+        mov     rbx, rcx
+        mov     r12, rdx
+        mov     r13, r8
+        mov     r14, r9
+        mov     r15, 8                  ; depth
+        mov     qword [rel lzApprox], 16 ; delta 预算
+        lea     rax, [rbx+24]
+        mov     [rel dqA], rax
+        mov     [rel dqB], rax
+        mov     [rel lzTblOrig], rax
+        mov     rax, r14
+        shr     rax, 1
+        add     rax, [rel lzTblOrig]
+        mov     [rel lzTblAbs], rax
+.lz2_loop:
+        mov     rcx, r12
+        shr     rcx, 1
+        add     rcx, [rel dqA]
+        mov     rdx, r13
+        shr     rdx, 1
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jnz     .lz2_true
+        test    r15, r15
+        jz      .lz2_false
+        dec     r15
+        ; ---- 只试 A 侧 ----
+        mov     rax, [rel lzTblAbs]
+        mov     [rel tblForce], rax
+        mov     rax, [rel lzTblOrig]
+        mov     [rel tblOrigBase], rax
+        mov     rcx, [rel dqA]
+        sub     rcx, 24
+        mov     rdx, r12
+        xor     r8d, r8d
+        mov     r9, 3
+        call    l_exprWhnfBaT
+        cmp     qword [rel noCopy], 0
+        jne     .lz2_try_b
+        cmp     qword [rel stepKind], 1
+        jne     .lz2_a_ok
+        cmp     qword [rel lzApprox], 0
+        jle     .lz2_false
+        dec     qword [rel lzApprox]
+.lz2_a_ok:
+        mov     rcx, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel lazyA]
+        rep     movsb
+        lea     rax, [rel lazyA]
+        mov     [rel dqA], rax
+        mov     rax, [rel whnfRoot]
+        shl     rax, 1
+        or      rax, 1
+        mov     r12, rax
+        jmp     .lz2_loop
+.lz2_try_b:
+        ; ---- A 不动，试 B 侧 ----
+        mov     rax, [rel lzTblAbs]
+        mov     [rel tblForce], rax
+        mov     rax, [rel lzTblOrig]
+        mov     [rel tblOrigBase], rax
+        mov     rcx, [rel dqB]
+        sub     rcx, 24
+        mov     rdx, r13
+        xor     r8d, r8d
+        mov     r9, 3
+        call    l_exprWhnfBaT
+        cmp     qword [rel noCopy], 0
+        jne     .lz2_false
+        cmp     qword [rel stepKind], 1
+        jne     .lz2_b_ok
+        cmp     qword [rel lzApprox], 0
+        jle     .lz2_false
+        dec     qword [rel lzApprox]
+.lz2_b_ok:
+        mov     rcx, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel lazyB]
+        rep     movsb
+        lea     rax, [rel lazyB]
+        mov     [rel dqB], rax
+        mov     rax, [rel whnfRoot]
+        shl     rax, 1
+        or      rax, 1
+        mov     r13, rax
+        jmp     .lz2_loop
+.lz2_false:
+        mov     rax, 1
+        jmp     .lz2_out
+.lz2_true:
+        mov     rax, 3
+.lz2_out:
+        mov     qword [rel tblForce], 0
+        add     rsp, 8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
 ; ---------------------------------------------------------------- findRecPtr
 ; rcx = rec 名 -> rax = rec 节点指针（0 表示没有）
 findRecPtr:
@@ -1073,6 +1189,7 @@ l_exprIotaBaT:
         add     rbx, [rel tblOrigBase]
         jmp     .iro_rules
 .iro_rule:
+        mov     qword [rel stepKind], 2
         mov     rax, [rbx+16]
         mov     [rel lzNfields], rax
         mov     rcx, [rel lzCtorName]
@@ -1139,6 +1256,7 @@ l_exprIotaBaT:
         mov     [rel curBase], rcx
         jmp     .iro_done
 .iro_nocopy:
+        mov     qword [rel stepKind], 0
         mov     qword [rel noCopy], 1
         mov     rcx, r13
         call    copyNode
@@ -1221,6 +1339,7 @@ l_exprProjBaT:
         lea     r10, [rel spineArgs]
         mov     rcx, [r10 + rcx*8]
         add     rcx, r14
+        mov     qword [rel stepKind], 3
         call    copyNode
         inc     qword [rel projOk]
         jmp     .done
@@ -1244,6 +1363,7 @@ l_exprProjBaT:
         inc     qword [rel projOob]
         jmp     .nocopy
 .nocopy:
+        mov     qword [rel stepKind], 0
         mov     qword [rel noCopy], 1
         mov     rcx, r13
         call    copyNode
@@ -1364,6 +1484,7 @@ l_exprStepBaT:
         jmp     .beta
 .d_bodyok:
         inc     qword [rel projOob]
+        mov     qword [rel stepKind], 1
         mov     qword [rel replacePtr], 0
         mov     qword [rel replaceWith], 0
         mov     qword [rel subst], 0
@@ -1788,12 +1909,14 @@ l_exprBetaBaT:
         cmp     rax, -1
         je      .nocopy
         mov     rdx, rax
+        mov     qword [rel stepKind], 1
         mov     [rel replacePtr], r12
         mov     [rel replaceWith], rdx
         mov     rcx, rbx
         call    copyNode
         jmp     .done
 .app_lam:
+        mov     qword [rel stepKind], 4
         mov     r13, [r12+16]
         add     r13, r14                ; body
         mov     rcx, [rbx+16]
@@ -1805,6 +1928,7 @@ l_exprBetaBaT:
 .maybe_let:
         cmp     qword [rbx], 8
         jne     .maybe_const
+        mov     qword [rel stepKind], 5
         mov     rcx, [rbx+16]
         add     rcx, r14
         mov     [rel subst], rcx
@@ -1819,6 +1943,7 @@ l_exprBetaBaT:
         call    findBody
         cmp     rax, -1
         je      .nocopy
+        mov     qword [rel stepKind], 1
         mov     rcx, rax
         call    copyNode
         jmp     .done
