@@ -332,3 +332,48 @@ DLL 已加导出 `l_exprIsDefEqLazyBaT`（8192 B）。
 - S2：测试台 rec/ctor 表带参数（nparams>0）；
 - S3：proj 更多组合；
 - 文档/仓库同步。
+
+## S2 尝试（nparams=2）——已回退，结论记录
+
+一次性把测试台改成「ctor nparams=2 + 4 实参 major + 5 实参 proj 结构」后，差分从 200/200 掉到 2/200，
+首个失败里 asm 输出 352 字节、参照 1728 字节。分析：这次改动同时动了三处语义
+（ctor 表、参照 iota 的取参、生成器形状、参照 proj 的 nparams），互相耦合，
+难以判断是哪一处不一致。
+
+处理：**已完整回退到已知良好状态**（nparams=1），复跑三个差分：
+
+```
+seed=12345,1,2  whnf 200/200 | lazy is_def_eq 200/200 | full is_def_eq 200/200
+```
+
+### 下一轮 S2 的正确做法（隔离）
+
+1. 保留主测试台 nparams=1 不变（保护既有 1800/1800 基线）；
+2. 新增 `BuildParams(e, out root)`：同一套节点/表布局，但 ctor 的 nparams=2、
+   major 形如 `App(App(App(App(C20,p1),p2),f1),f2)`；
+3. 单独写 `WhnfParamsGo` 差分，只跑这条表；
+4. asm 侧把「跳过 nparams」做成 **只在 ctor 表里 nparams>1 时生效** 的分支，
+   并在 `WhnfParamsGo` 通过后再合回主路径。
+
+## S2 + S3 达成（第 2 轮）
+
+一次性改对后（参照与 asm 同步改，且**不改动 iota 的实参排布**——rule rhs 的 bvar 本来就按
+「major 实参位置」索引，nparams 只需用于 proj 和「rule 实参个数校验」）：
+
+- ctor 表：`C(20)` nparams=**2**，rule rhs = `App(bvar2, bvar3)`（只取 2 个 field）；
+- major 形状：`App(App(App(App(C20,p1),p2),f1),f2)`；
+- 参照 iota：`ms.Count == 5` 时返回 `App(ms[2], ms[3])`；
+- 参照 proj：`nparams = 2`，idx = 2 + projIdx；
+- asm iota：rule 命中后校验 `major 实参数 == nparams + nfields`，否则 nocopy；
+- **S3**：proj 结构改成 2 params + 3 fields，projIdx ∈ {0,1,2}。
+
+验证（8 个 seed × 200 例 × 3 个差分）：
+
+```
+seed=12345,1,2,3,42,777,1234,99999
+  whnf      200/200
+  lazy defeq 200/200
+  full defeq 200/200
+```
+
+即 4800 例全过（每种差分 1600 例）。

@@ -121,3 +121,22 @@ seed=12345,1,2,3,42,777,1234,99999 → lazy 200/200 全过
 | `Lit 1` | `Lit 1` | 1 ✓ |
 | `app(c1,47)` | `Lit 7` | 0 ✓ |
 | `app(c1,47)` | `app(lit7,47)` | 1 ✓（需要 1 步 whnf 才能发现相等） |
+
+---
+
+## 最终状态（S2/S3 后）
+
+测试台的合成表：ctor `C(20)` nparams=2、rule nfields=2（rhs 用 bvar2/bvar3）、
+major 形如 `C20 p1 p2 f1 f2`、proj 结构 2 params + 3 fields。
+
+| 差分 | 语料 | 结果 |
+|---|---|---|
+| whnf（beta/zeta/delta 含深层/iota/proj） | 200 × 8 seed | **1600/1600** |
+| is_def_eq_core（全 whnf 版） | 200 × 8 seed | **1600/1600** |
+| is_def_eq_core（惰性版） | 200 × 8 seed | **1600/1600** |
+
+复现：
+
+```powershell
+.\cs\run_differential.ps1 -Nasm <nasm.exe> -Cases 200 -Seeds 12345,1,2,3,42,777,1234,99999
+```

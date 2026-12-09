@@ -26,10 +26,13 @@ try {
   }
   [Runner]::Init($blob, $offs['l_exprWhnfBaT'], $offs['l_whnfRoot'], $offs['l_whnfByte'], $offs['l_noCopyVal'])
   [Runner]::InitDeq($offs['l_exprIsDefEqBaT'])
+  [Runner]::InitDeqLazy($offs['l_exprIsDefEqLazyBaT'])
   foreach ($s in $Seeds) {
     $w = [Runner]::Go($blob, $offs['l_exprWhnfBaT'], $offs['l_whnfRoot'], $offs['l_whnfByte'], $offs['l_noCopyVal'], $Cases, $s)
     "whnf  seed=$s -> " + (($w -split "`n")[0])
     $d = [Runner]::DefEqGo($blob, $offs['l_exprIsDefEqBaT'], $Cases, $s)
     "defeq seed=$s -> " + (($d -split "`n")[0])
+    $l = [Runner]::LazyGo($blob, $offs['l_exprIsDefEqLazyBaT'], $Cases, $s)
+    "lazy  seed=$s -> " + (($l -split "`n")[0])
   }
 } finally { Pop-Location }

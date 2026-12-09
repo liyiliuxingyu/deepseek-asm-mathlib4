@@ -68,7 +68,8 @@ public static class REF {
         E maj = sp[0];
         var ms = Spine(maj);
         E c = ms[ms.Count - 1];
-        if (c.Tag == 4 && c.A == 20 && ms.Count == 3) return E.App(ms[0], ms[1]);
+        // ctor C(20): nparams=2, rule nfields=2，rhs = App(bvar2, bvar3)
+        if (c.Tag == 4 && c.A == 20 && ms.Count == 5) return E.App(ms[2], ms[3]);
       }
       return null;
     }
@@ -78,7 +79,7 @@ public static class REF {
       var ss = Spine(e.Kids[0]);
       E c = ss[ss.Count - 1];
       if (c.Tag == 4 && c.A == 20) {
-        int nparams = 1;
+        int nparams = 2;
         int idx = nparams + (int)e.B;
         if (idx < ss.Count - 1) return ss[idx];
       }
@@ -112,8 +113,8 @@ public static class GEN {
     if (c == 2) return E.Lam(E.Const(0), Gen(d-1));
     if (c == 3) return E.Let(E.Const(0), Gen(d-1), Gen(d-1));
     if (c == 4) return E.App(E.Const(1), E.Lit(r.Next(100))); // delta 直接形态
-    if (c == 5) return E.App(E.Const(10), E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)));
-    if (c == 6) return E.Proj(r.Next(2), E.App(E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)), Gen(d-1)));
+    if (c == 5) return E.App(E.Const(10), E.App(E.App(E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)), Gen(d-1)), Gen(d-1)));
+    if (c == 6) return E.Proj(r.Next(3), E.App(E.App(E.App(E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)), Gen(d-1)), Gen(d-1)), Gen(d-1)));
     return Gen(d-1);
   }
   public static void Seed(int s) { r = new Random(s); }
@@ -155,8 +156,8 @@ public static class Runner {
     ENC.Encode(d, ref pos, e, out root);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
     int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
-    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 1, 0);
-    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(0), out b0); ENC.Encode(d, ref pos, E.Bvar(1), out b1);
+    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 2, 0);
+    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(2), out b0); ENC.Encode(d, ref pos, E.Bvar(3), out b1);
     int rhs = pos; pos = ENC.Node(d, pos, 5, b0, b1, 0);
     int rule = pos; pos = ENC.Node(d, pos, 51, 20, 2, rhs); pos = ENC.Node(d, pos, 0, 0, 0, 0) + 0;
     pos = rule + 40;
@@ -379,8 +380,8 @@ public static class Runner {
     ENC.Encode(d, ref pos, e2, out r2);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
     int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
-    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 1, 0);
-    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(0), out b0); ENC.Encode(d, ref pos, E.Bvar(1), out b1);
+    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 2, 0);
+    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(2), out b0); ENC.Encode(d, ref pos, E.Bvar(3), out b1);
     int rhs = pos; pos = ENC.Node(d, pos, 5, b0, b1, 0);
     int rule = pos; pos = ENC.Node(d, pos, 51, 20, 2, rhs); pos = rule + 40;
     int rec = pos; pos = ENC.Node(d, pos, 50, 10, 0, 0); pos = ENC.Node(d, pos, rule, 0, 0, 0);

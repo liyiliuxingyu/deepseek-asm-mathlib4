@@ -58,6 +58,9 @@ lazyA: resb 32768
 lazyB: resb 32768
 lzTblAbs: resq 1
 lzTblOrig: resq 1
+lzCtorName: resq 1
+lzNparams: resq 1
+lzNfields: resq 1
 dqA: resq 1
 dqB: resq 1
 defArena: resb 65536
@@ -1056,6 +1059,7 @@ l_exprIotaBaT:
         cmp     qword [rbx], 4
         jne     .iro_nocopy
         mov     r8, [rbx+8]
+        mov     [rel lzCtorName], r8
         mov     rbx, [r15+32]
         add     rbx, [rel tblOrigBase]
 .iro_rules:
@@ -1069,6 +1073,18 @@ l_exprIotaBaT:
         add     rbx, [rel tblOrigBase]
         jmp     .iro_rules
 .iro_rule:
+        mov     rax, [rbx+16]
+        mov     [rel lzNfields], rax
+        mov     rcx, [rel lzCtorName]
+        call    findCtor
+        cmp     rax, -1
+        jne     .iro_have_np
+        xor     eax, eax
+.iro_have_np:
+        mov     [rel lzNparams], rax
+        add     rax, [rel lzNfields]
+        cmp     rax, r10
+        jne     .iro_nocopy
         mov     rax, [rbx+24]
         add     rax, [rel tblOrigBase]
         mov     [rel ruleRhs], rax
