@@ -278,7 +278,57 @@ seed=12345,1,2,3,42,777,1234,99999,2026 → 全部 200/200
 - defCmp 最初对 let/lam 的第三个字段语义混用（lam 的 c 是 info、let 的 c 是子节点）；
 - 两棵树在同一 arena 但偏移各自相对原起点 → 必须用两个基址比较。
 
+## 第 20 轮：S5 进行中（DLL + 文档 + 仓库提交；推送被网络阻塞）
+
+- 构建 win64 版 `beta_ffi.dll`（7680 B），新增导出 `l_exprIsDefEqBaT`；
+- 修复一次误操作截断（`beta.asm` 尾部 getter 丢失 → 已补回 `l_betaByte` 主体、
+  `l_betaRoot`/`l_recLookups`/`l_recFound` 及 4 个旧探针 stub）；
+- 加入可复现脚本 `level/cs/run_differential.ps1`（已实测：1000+ 例 0 失配）；
+- 仓库 `asm-toy-repo` 两次提交：
+  - `caa5b76` asm whnf + is_def_eq_core: 1800/1800 differential
+  - `373d5b6` docs: record whnf/is_def_eq differential results
+- **push 失败**（github.com:443 连接超时/重置），本地提交就绪，待网络恢复重推。
+
 ## 下一步（S5）
 
-S5：构建 win64 版 DLL（导出 `l_exprIsDefEqBaT`），在 Lean 里用 `@[extern]` 复核；
-同步 PLAN/OVERVIEW/ROADMAP/WHNF_ASM_STATUS；更新仓库（asm-toy-repo）并推送。
+S5 收尾：
+1) 网络恢复后 `git push origin main`；
+2) 可选：Lean 侧用 `@[extern]` 对 `l_exprIsDefEqBaT` 做一次抽样复核；
+3) S2/S3（rec 表 params/motives、proj 更多组合）作为扩展项。
+
+## 新目标第 1 轮：惰性 is_def_eq_core（进行中）
+
+- C# 参照 `RefDefEqLazy(a,b,depth)` 已实现：结构字节相等 → 直接 true；否则两侧各走一步，
+  任一侧有进展就继续，深度耗完或双方都不动则 false。
+- asm 侧 `l_exprIsDefEqLazyBaT` 已写：lazyA/lazyB 两个固定缓冲 + dqA/dqB 双侧基址 +
+  `tblForce` 强推表基址；`LazyGo` 差分已接入。
+- 现状：**trivial 用例通过**（`Lit1/Lit1 → 1`、`Lit1/Lit2 → 0`），
+  但一旦需要真正 step（`App(c1,47)` vs `Lit7`）就崩溃——step 路径在惰性函数上下文里仍有问题，
+  尚未定位。
+- 回归：whnf 200/200、全 whnf 版 is_def_eq 200/200 仍然通过（本轮给 stepT 补了 `curBase = ibase`）。
+
+### 下一步
+
+1. 用 `LazyOne` 单点定位：先只 step A 侧、再只 step B 侧，确认崩溃点；
+2. 若 stepT 在非 whnf 上下文有隐藏依赖（例如 `whnfTbl*`、`obaseOverride` 残留），显式清零后再试；
+3. 失败则退回「每轮直接调 `l_exprWhnfBaT` 一步」的简化惰性实现。
+
+## 新目标第 2 轮：惰性 is_def_eq 达成 1600/1600
+
+上一轮崩溃原因：惰性函数在非 whnf 上下文直接调 `stepT`，且后续轮次要换基址——
+表指针按「输入基址 + 偏移」算会指向垃圾。
+
+改法（已通过）：
+
+1. 给 `l_exprWhnfBaT` 增加「`tblForce` 优先」分支（绝对表地址）；
+2. 惰性函数每步改为调 `l_exprWhnfBaT(fuel=1)`，输入基址用当前侧的 `dqA`/`dqB`；
+3. 结果拷贝到 `lazyA`/`lazyB`，比较仍用 `defCmp` + 双侧基址。
+
+验证：lazy 200/200 × 8 seed = **1600/1600**；whnf 与全 whnf 版 is_def_eq 回归同 seed 全过；
+DLL 已加导出 `l_exprIsDefEqLazyBaT`（8192 B）。
+
+## 下一步
+
+- S2：测试台 rec/ctor 表带参数（nparams>0）；
+- S3：proj 更多组合；
+- 文档/仓库同步。

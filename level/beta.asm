@@ -54,6 +54,10 @@ pRootOff: resq 1
 defLenA: resq 1
 defRootA: resq 1
 dqbase: resq 1
+lazyA: resb 32768
+lazyB: resb 32768
+lzTblAbs: resq 1
+lzTblOrig: resq 1
 dqA: resq 1
 dqB: resq 1
 defArena: resb 65536
@@ -99,6 +103,7 @@ subst:   resq 1
         global l_deepEnterV
         global l_pRootTag
         global l_exprIsDefEqBaT
+        global l_exprIsDefEqLazyBaT
         global l_recLookups
         global l_recFound
         global l_pStructTag
@@ -829,6 +834,113 @@ defCmp:
         pop     rbx
         ret
 
+
+; ---------------------------------------------------------------- 惰性 is_def_eq_core
+; 先结构比较；失配才两侧各 step 一步；带深度上限
+; rcx = ba, rdx = offA(boxed), r8 = offB(boxed), r9 = tbl(boxed) -> boxed 1/0
+l_exprIsDefEqLazyBaT:
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp, 8
+        mov     rbx, rcx
+        mov     r12, rdx
+        mov     r13, r8
+        mov     r14, r9
+        mov     r15, 8                  ; 深度
+        lea     rax, [rbx+24]
+        mov     [rel dqA], rax
+        mov     [rel dqB], rax
+        mov     [rel lzTblOrig], rax
+        mov     rax, r14
+        shr     rax, 1
+        add     rax, [rel lzTblOrig]
+        mov     [rel lzTblAbs], rax
+.lz_loop:
+        mov     rcx, r12
+        shr     rcx, 1
+        add     rcx, [rel dqA]
+        mov     rdx, r13
+        shr     rdx, 1
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jnz     .lz_true
+        test    r15, r15
+        jz      .lz_false
+        dec     r15
+        mov     qword [rsp], 0
+        ; ---- A 侧 whnf 一步（输入基址 = dqA，表用绝对地址强制）----
+        mov     rax, [rel lzTblAbs]
+        mov     [rel tblForce], rax
+        mov     rax, [rel lzTblOrig]
+        mov     [rel tblOrigBase], rax
+        mov     rcx, [rel dqA]
+        sub     rcx, 24
+        mov     rdx, r12
+        xor     r8d, r8d
+        mov     r9, 3
+        call    l_exprWhnfBaT
+        cmp     qword [rel noCopy], 0
+        jne     .lz_a_done
+        mov     rcx, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel lazyA]
+        rep     movsb
+        lea     rax, [rel lazyA]
+        mov     [rel dqA], rax
+        mov     rax, [rel whnfRoot]
+        shl     rax, 1
+        or      rax, 1
+        mov     r12, rax
+        mov     qword [rsp], 1
+.lz_a_done:
+        ; ---- B 侧 whnf 一步（输入基址 = dqB，表用绝对地址强制）----
+        mov     rax, [rel lzTblAbs]
+        mov     [rel tblForce], rax
+        mov     rax, [rel lzTblOrig]
+        mov     [rel tblOrigBase], rax
+        mov     rcx, [rel dqB]
+        sub     rcx, 24
+        mov     rdx, r13
+        xor     r8d, r8d
+        mov     r9, 3
+        call    l_exprWhnfBaT
+        cmp     qword [rel noCopy], 0
+        jne     .lz_b_done
+        mov     rcx, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel lazyB]
+        rep     movsb
+        lea     rax, [rel lazyB]
+        mov     [rel dqB], rax
+        mov     rax, [rel whnfRoot]
+        shl     rax, 1
+        or      rax, 1
+        mov     r13, rax
+        mov     qword [rsp], 1
+.lz_b_done:
+        cmp     qword [rsp], 0
+        jne     .lz_loop
+.lz_false:
+        xor     eax, eax
+        shl     rax, 1
+        or      rax, 1
+        jmp     .lz_out
+.lz_true:
+        mov     rax, 3
+.lz_out:
+        mov     qword [rel tblForce], 0
+        add     rsp, 8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
 ; ---------------------------------------------------------------- findRecPtr
 ; rcx = rec 名 -> rax = rec 节点指针（0 表示没有）
 findRecPtr:
@@ -1341,11 +1453,20 @@ l_exprWhnfBaT:
         shr     r15, 1
         mov     r13, rcx
         lea     r12, [rcx+24]
+        mov     rax, [rel tblForce]
+        test    rax, rax
+        jz      .whnf_tbl_arg
+        mov     [rel whnfTblAbs], rax
+        mov     rax, [rel tblOrigBase]
+        mov     [rel whnfTblOrig], rax
+        jmp     .whnf_tbl_ready
+.whnf_tbl_arg:
         mov     rax, r8
         sar     rax, 1
         add     rax, r12
         mov     [rel whnfTblAbs], rax
         mov     [rel whnfTblOrig], r12
+.whnf_tbl_ready:
         mov     rbx, rdx
         shr     rbx, 1
         xor     r14, r14

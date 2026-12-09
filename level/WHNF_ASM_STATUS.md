@@ -90,3 +90,34 @@ FAIL proj-lit      proj 0 (C 4 9)                -> 期望 4
 # 编译 whnf.bin 后
 [Runner]::Go($blob, $offs['l_exprWhnfBaT'], $offs['l_whnfRoot'], $offs['l_whnfByte'], $offs['l_noCopyVal'], 200, <seed>)
 ```
+
+---
+
+## 惰性 is_def_eq_core（新阶段）
+
+`l_exprIsDefEqLazyBaT(ba, offA, offB, tbl)`：
+
+1. 先 `defCmp` 做结构比较（相同即 true）；
+2. 不同时报 `depth`（默认 8）内两侧各跑 **whnf 一步**（`fuel=1`），任一侧有进展就继续；
+3. 双方都不动或深度耗尽 → false。
+
+实现要点：
+
+- 两侧结果分别拷进固定缓冲 `lazyA` / `lazyB`，比较时用 `dqA`/`dqB` 两个基址；
+- 每步 whnf 用 `tblForce` 强推**绝对表地址**（因为后续轮次的输入基址不再是原始对象）；
+- 为此给 `l_exprWhnfBaT` 增加了「tblForce 优先」分支。
+
+结果（C# 差分，参照 `RefDefEqLazy` 同语义）：
+
+```
+seed=12345,1,2,3,42,777,1234,99999 → lazy 200/200 全过
+全 whnf 版 is_def_eq 与 whnf 回归：同 seed 下仍 200/200
+```
+
+最小探针：
+
+| a | b | 结果 |
+|---|---|---|
+| `Lit 1` | `Lit 1` | 1 ✓ |
+| `app(c1,47)` | `Lit 7` | 0 ✓ |
+| `app(c1,47)` | `app(lit7,47)` | 1 ✓（需要 1 步 whnf 才能发现相等） |

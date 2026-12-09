@@ -124,7 +124,7 @@ public static class Runner {
   public delegate ulong Fn1(ulong x);
   static Fn4 fn; static Fn1 rf; static Fn1 bf; static Fn1 nf;
   public delegate ulong Fn3(IntPtr obj, ulong off, ulong tbl);
-  static Fn3 stepFn; static Fn1 bb; static Fn4 deq; static Fn1 pOk, pNoTag, pNoSpine, pOob;
+  static Fn3 stepFn; static Fn1 bb; static Fn4 deq; static Fn4 deqLazy; static Fn1 pOk, pNoTag, pNoSpine, pOob;
   static IntPtr obj;
   public static int FirstFailIdx = -1;
   static Fn1 P2(IntPtr code, int off) { return (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, off), typeof(Fn1)); }
@@ -134,6 +134,7 @@ public static class Runner {
   static Fn1 P2d(int off) { return (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, off), typeof(Fn1)); }
   static IntPtr codeBase;
   public static void InitDeq(int off) { deq = (Fn4)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, off), typeof(Fn4)); }
+  public static void InitDeqLazy(int off) { deqLazy = (Fn4)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, off), typeof(Fn4)); }
   public static string Dbg() { return "noSpine=" + (d1(0) >> 1) + " noRec=" + (d2(0) >> 1) + " noMajor=" + (d3(0) >> 1) + " noRule=" + (d4(0) >> 1); }
   public static void Init(byte[] blob, int whnfOff, int rootOff, int byteOff, int ncOff, int stepOff = -1, int betaByteOff = -1) {
     IntPtr code = VirtualAlloc(IntPtr.Zero, (UIntPtr)(blob.Length + 1200000), 0x3000, 0x40);
@@ -438,6 +439,62 @@ public static class Runner {
     Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
     ulong got = deq(o, (ulong)((r1 << 1) | 1), (ulong)((r2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
     bool exp = RefEq(e1, e2);
+    Marshal.FreeHGlobal(o);
+    return "a=" + Show(e1) + " b=" + Show(e2) + " got=" + got + " exp=" + exp;
+  }
+
+  public static bool RefDefEqLazy(E a, E b, int depth) {
+    E x = a, y = b;
+    for (;;) {
+      if (Bytes(x) == Bytes(y)) return true;
+      if (depth <= 0) return false;
+      depth--;
+      bool px = false, py = false;
+      E x2 = REF.Step(x); if (x2 != null && Bytes(x2) != Bytes(x)) { px = true; x = x2; }
+      E y2 = REF.Step(y); if (y2 != null && Bytes(y2) != Bytes(y)) { py = true; y = y2; }
+      if (!px && !py) return false;
+    }
+  }
+
+  public static string LazyGo(byte[] blob, int lazyOff, int n, int seed) {
+    GEN.Seed(seed);
+    InitDeqLazy(lazyOff);
+    int pass = 0, fail = 0; string first = "";
+    for (int i = 0; i < n; i++) {
+      E e1 = GEN.Gen(3);
+      E e2;
+      int mode = i % 3;
+      if (mode == 0) e2 = e1;
+      else if (mode == 1) { E s = REF.Step(e1); e2 = (s != null) ? s : e1; }
+      else e2 = GEN.Gen(3);
+      int r1, r2;
+      byte[] d = Build2(e1, e2, out r1, out r2);
+      int tbl = d.Length - 32;
+      IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+      for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+      Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+      ulong got = deqLazy(o, (ulong)((r1 << 1) | 1), (ulong)((r2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+      bool exp = RefDefEqLazy(e1, e2, 8);
+      Marshal.FreeHGlobal(o);
+      if ((got != 0) == exp) pass++;
+      else {
+        fail++;
+        if (first.Length == 0) first = "lazy cases=" + n + " pass=" + pass + " fail=" + fail + "\n  a=" + Show(e1) + "\n  b=" + Show(e2) + "\n  got=" + got + " exp=" + exp;
+      }
+    }
+    if (fail == 0) return "lazy cases=" + n + " pass=" + pass + " fail=0";
+    return first;
+  }
+
+  public static string LazyOne(E e1, E e2) {
+    int r1, r2;
+    byte[] d = Build2(e1, e2, out r1, out r2);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    ulong got = deqLazy(o, (ulong)((r1 << 1) | 1), (ulong)((r2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+    bool exp = RefDefEqLazy(e1, e2, 8);
     Marshal.FreeHGlobal(o);
     return "a=" + Show(e1) + " b=" + Show(e2) + " got=" + got + " exp=" + exp;
   }
