@@ -863,3 +863,19 @@ fuel=2 鐨勬爲鍙互鐪嬪嚭 iota 缁撴灉姝ｇ‘锛氬灞?4 涓�
 ### 涓嬩竴杞?
 鏋勯€犱笌 iota 杈撳嚭鍚屽舰鐨勭洿鎺ョ敤渚嬶細
 `App(App(App(App(lam4, a), b), c), d)` 鍏朵腑 lam4 body 鍚?v1/v0锛?鎶婂畠鍔犺繘 ShapeTest锛屽鐓?asm 涓?REF锛岄攣瀹?betaRev 鐨勫灞傛浛鎹㈤棶棰樸€?
+
+## 39. 澶氬眰 lambda 閾炬湰韬纭紱case8 澶遍厤鏉ヨ嚜 iota 涔嬪悗鐨勭姸鎬?
+鍦?ShapeTest 澧炲姞 5 涓€屼笌 iota 杈撳嚭鍚屽舰銆嶇殑鐢ㄤ緥锛? 鍙傚祵濂?lambda銆乥ody 鍚?v3/v0銆乿1 閲嶅绛夛級锛?
+```
+case17..21 鍏ㄩ儴涓庡弬鐓т竴鑷?鉁?```
+
+鎵€浠?betaRev 鐨勫灞傛浛鎹㈡病闂銆傞€?fuel 瀵规瘮 asm 涓?REF锛堟敞鎰?REF 鐨?iota 鐩存帴缁欏嚭褰掔害鍚庣粨鏋滐紝
+鎵€浠ヤ腑闂存€佹湰鏉ヤ笉鍚岋紝鍙湁鏈€缁堟€佸彲姣旓級锛?
+```
+asm fuel=4: len=224 tags=20,10,31,4,9,5,5   ->  App(Sort, App(c1,60))  锛堟€」锛?ref final:  tags=9,9,5,31,4,5               ->  ((7 71) c3)
+```
+
+asm 鏈€缁堥」鏄?`App(Sort, ...)`鈥斺€旀妸 **Sort锛堢被鍨嬶級褰撴垚鍑芥暟搴旂敤**锛岃鏄?iota 缁?rhs
+鍠傚弬鏁版椂**椤哄簭鎴栭厤瀵归敊浜?*锛堟妸鏌愪釜 sort 瀹炲弬濉炶繘浜嗘湡鏈?lambda 鐨勪綅缃級銆?
+### 涓嬩竴杞?
+妫€鏌?iota 鐨?`majorPos` 涓?iotaFinal 鐨勫搴斿叧绯伙紙灏ゅ叾 c20 閮ㄥ垎搴旂敤 + major 涓?`Sort` 鐨勬儏褰級锛?骞跺湪 iota 閲屾妸 `(nparams, nmotives, nminors, nfields, majorPos, argN)` 鍏ㄩ儴璁板埌鍐呭瓨 dump 鍑烘潵鏍稿銆?

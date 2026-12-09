@@ -1031,6 +1031,7 @@ public static class Runner {
       var ts = new StringBuilder();
       for (int t = 0; t < (int)len && t < 20 * 32; t += 32) ts.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
       System.IO.File.AppendAllText(prog, "fuel=" + fuel + " len=" + len + " root=" + r3 + " tags=" + ts + "\n");
+      System.IO.File.AppendAllText(prog, "   ref(" + fuel + ") tags=" + Tags(REF.Whnf(e, fuel)) + "\n");
       byte[] ob = new byte[len];
       for (int k = 0; k < (int)len; k++) ob[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
       for (int t = 0; t + 32 <= (int)len && t < 30 * 32; t += 32)
@@ -1068,6 +1069,10 @@ public static class Runner {
       E.App(E.Lam(E.Const(0), E.App(E.Bvar(0), E.Bvar(0))), E.Lam(E.Const(0), E.Lit(3))),
       E.App(E.Lam(E.Const(0), E.App(E.Bvar(0), E.Lit(1))), E.Lam(E.Const(0), E.App(E.Bvar(0), E.Bvar(0)))),
       E.App(E.Lam(E.Const(0), E.App(E.Bvar(0), E.Bvar(0))), E.Lit(7)),
+      E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(1), E.Bvar(0)))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.Bvar(2), E.Bvar(1)), E.Bvar(0))))), E.Lit(5)), E.Lit(6)), E.Lit(7)),
+      E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(3), E.Bvar(0)))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(1), E.Bvar(1)))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {
