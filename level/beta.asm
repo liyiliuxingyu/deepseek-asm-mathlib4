@@ -394,7 +394,18 @@ copyNode:
         inc     qword [rel replHits]
         mov     rcx, [rel replaceWith]
         mov     qword [rel replacePtr], 0
+        ; replaceWith 是表里的 body：子节点偏移相对 tblOrigBase（0 时退回 ibase）
+        mov     rax, [rel curBase]
+        push    rax
+        mov     rax, [rel tblOrigBase]
+        test    rax, rax
+        jnz     .rpl_have
+        mov     rax, [rel ibase]
+.rpl_have:
+        mov     [rel curBase], rax
         call    copyNode
+        pop     rcx
+        mov     [rel curBase], rcx
         jmp     .fin
 .norepl:
         mov     rax, [rbx]
@@ -1924,9 +1935,18 @@ l_exprStepBaT:
         mov     qword [rel subst], 0
         mov     qword [rel argN], 0
         mov     qword [rel betaLen], 0
+        ; body 在表中：子节点偏移相对 tblOrigBase（=0 时退回 ibase）
+        mov     rcx, [rel tblOrigBase]
+        test    rcx, rcx
+        jnz     .dbo_have
+        mov     rcx, r14
+.dbo_have:
+        mov     [rel curBase], rcx
         mov     rcx, rax
         call    copyNode
         mov     r15, rax
+        mov     rax, r14
+        mov     [rel curBase], rax
         mov     r13, [rel spineN]
         mov     qword [rel dbgFirst], 0
 .deep_loop:

@@ -817,8 +817,9 @@ public static class Runner {
       for (int k = 0; k < 24 + pos; k++) Marshal.WriteByte(o, k, 0);
       Marshal.Copy(d, 0, IntPtr.Add(o, 24), pos);
       ulong len = fn(o, (ulong)((cases[i] << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((200 << 1) | 1)) >> 1;
+      long outRoot = (long)(rf(1) >> 1);
       long tag = 0, val = 0;
-      if (len >= 32) { tag = (long)(bf((ulong)((0 << 1) | 1)) >> 1); val = (long)(bf((ulong)((8 << 1) | 1)) >> 1); }
+      if (len >= 32) { tag = (long)(bf((ulong)((outRoot << 1) | 1)) >> 1); val = (long)(bf((ulong)(((outRoot + 8) << 1) | 1)) >> 1); }
       bool ok = len == 32 && tag == 9 && (i >= expected.Length || val == expected[i]);
       sb.AppendLine("case " + i + ": len=" + len + " tag=" + tag + " val=" + val + (ok ? " OK" : " BAD"));
       var dump = new StringBuilder();

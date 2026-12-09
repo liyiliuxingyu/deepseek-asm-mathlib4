@@ -744,3 +744,19 @@ synthetic Go 100/100 鉁?EnvGo case0: Nat.add 2 3 -> 5 OK 鉁?EnvGo case1/2: 浠
 
 ### 涓嬩竴杞?
 case1/2 闇€瑕併€岀湡瀹炶〃鐨?body 鎷疯礉鍩哄潃銆嶆纭紙`tblOrigBase` 涓?`ibase` 涓嶅悓锛夈€?涓婁竴杞皾璇曞湪 `.d_bodyok` 鍒?curBase=tblOrigBase 浼氬穿婧冿紝鏈疆宸叉帓闄?argN 骞叉壈锛?涓嬩竴姝ュ厛鍔?*瀹堝崼**锛坱blOrigBase=0 鏃跺洖閫€ ibase锛夊苟鐢ㄥ皬璇枡鏈€灏忓寲澶嶇幇锛?纭宕╂簝鐐瑰悗鍐嶆寮忓垏鎹€?
+
+## 33. EnvGo 鍒ゅ畾淇锛氭鍓嶈鐨勬槸銆岃緭鍑哄亸绉?0銆嶈€屼笉鏄€岀粨鏋滄牴銆?
+EnvGo 鍘熸潵妫€鏌?`tag = byte[0]`锛屼絾 whnf 鐨勮緭鍑烘牴鍋忕Щ涓嶄竴瀹氭槸 0锛堜緥濡?delta 缁撴灉 App 鍦ㄦ湯灏撅級銆?鏀逛负鍏堝彇 `whnfRoot` 鍐嶈璇ュ tag/a銆備慨姝ｅ悗锛?
+```
+case0: Nat.add 2 3            -> len=32 tag=9 val=5 OK
+case1: Nat.add (succ 0) 3     -> len=800 root tag=5 a=192  锛圓pp锛屽綊绾︽湭瀹屾垚锛?case2: Nat.mul (succ 0) 5     -> len=800 root tag=5 a=192  锛堝悓涓婏級
+```
+
+鍚屾椂鏈疆缁欎袱澶勩€岃〃鍐?body 鎷疯礉銆嶅姞浜嗗彈淇濇姢鍩哄潃鍒囨崲锛坱blOrigBase锛? 鏃堕€€鍥?ibase锛夛細
+
+1. `stepT .d_bodyok`锛堟繁 delta 鐨?body 鎷疯礉锛夛紱
+2. `copyNode` 鐨?replace 鍒嗘敮锛坆etaT `.direct_const` 鐨勬浛鎹綋锛夈€?
+鍚堟垚璇枡浠?50/50 鍏ㄨ繃锛涚湡瀹炵幆澧?case1/2 鐨?*褰㈡€?*宸蹭粠銆屼贡鏁版嵁銆嶅彉鎴愩€屾甯?App銆嶏紝
+璇存槑 delta 宸茬粡姝ｇ‘锛屽墿涓嬬殑鍗＄偣鍦ㄧ 3 姝ヤ互鍚庯紙betaRev/iota 鍦ㄧ湡瀹炶〃涓婏級銆?
+### 涓嬩竴杞?
+鐢?RingTrace 椋庢牸瀵?EnvGo case1 鍋氶€愭锛堟瘡 fuel锛夊鐓э紝瀹氫綅鐪熷疄鐜涓嬬涓€涓敊璇楠ゃ€?
