@@ -950,11 +950,20 @@ public static class Runner {
     IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
     for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
     Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    ulong lenP = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((1 << 1) | 1)) >> 1;
+    long rootP = (long)(rf(1) >> 1);
+    byte[] outP = new byte[lenP];
+    for (int k = 0; k < (int)lenP; k++) outP[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+    var sbP = new StringBuilder();
+    sbP.AppendLine("fuel1: len=" + lenP + " root=" + rootP);
+    for (int t = 0; t + 32 <= (int)lenP; t += 32)
+      sbP.AppendLine("  m" + t + ": tag=" + Rd8(outP, t) + " a=" + Rd8(outP, t + 8) + " b=" + Rd8(outP, t + 16) + " c=" + Rd8(outP, t + 24));
     ulong len1 = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((2 << 1) | 1)) >> 1;
     long root1 = (long)(rf(1) >> 1);
     byte[] out1 = new byte[len1];
     for (int k = 0; k < (int)len1; k++) out1[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
     var sb = new StringBuilder();
+    sb.Append(sbP.ToString());
     sb.AppendLine("whnf2: len=" + len1 + " root=" + root1);
     for (int t = 0; t + 32 <= (int)len1; t += 32)
       sb.AppendLine("  n" + t + ": tag=" + Rd8(out1, t) + " a=" + Rd8(out1, t + 8) + " b=" + Rd8(out1, t + 16) + " c=" + Rd8(out1, t + 24));
