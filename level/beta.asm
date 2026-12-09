@@ -1733,7 +1733,7 @@ findRec:
         jne     .no
         cmp     qword [rbx+8], rcx
         je      .yes
-        mov     rbx, [rbx+40]
+        mov     rbx, [rbx+56]
         add     rbx, [rel tblOrigBase]
         jmp     .loop
 .yes:

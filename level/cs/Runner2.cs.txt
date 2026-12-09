@@ -1284,6 +1284,7 @@ public static class Runner {
       IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
       for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
       Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+      System.IO.File.AppendAllText("D:\\Users\\liyi\\Documents\\deepseek-harness\\default-workspace\\asm-toy\\level\\shape_prog.txt", "case" + i + "\n");
       ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((50 << 1) | 1)) >> 1;
       var got = new StringBuilder();
       for (int t = 0; t < (int)len && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');

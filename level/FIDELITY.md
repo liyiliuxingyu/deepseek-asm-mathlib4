@@ -1216,3 +1216,14 @@ root = App(proj0(App(App(Nat.brecOn.go, lam), lit3) ...), App(Nat.succ, Nat.zero
 ### 涓嬩竴杞?
 缁?ShapeTest 鍔犺鏁板櫒杈撳嚭锛坮ecHits / bodyHits / iotaMiss2 / stepKind锛夛紝
 纭 asm 鏄湪 findRec銆乵ajor 瑙ｆ瀽銆佽繕鏄?arity 瀹堝崼澶勮繑鍥?nocopy銆?
+
+## 58. 鎵惧埌鍏抽敭 bug锛歠indRec 鐨勯摼姝ラ暱浠嶆槸鏃х殑 +40锛堝簲涓?+56锛?
+`findRec`锛坰tepT 閲屽喅瀹氥€屾槸鍚﹁蛋 iota銆嶏級閬嶅巻 rec 閾炬椂鐢?`[rbx+40]` 浣滀负 next锛?浣?rec 鑺傜偣甯冨眬鏄細`+0 tag, +8 name, +16 nparams, +24 nmotives, +32 nminors, +40 majorIdx, +48 rules, +56 next`銆?+40 鏄?majorIdx锛堝€?2/3锛夛紝鎷垮畠褰撳亸绉昏烦鍒板瀮鍦惧唴瀛?鈫?`.no`銆?
+鍥犳**鍙湁閾句笂绗竴涓?rec锛圧10锛夎兘琚?findRec 鍛戒腑**锛況ec20/rec5 姘歌繙璧颁笉鍒?iota銆?`findRecPtr`锛坕ota 鍐呴儴鐢級涔嬪墠宸蹭慨涓?+56锛屽敮鐙?`findRec` 婕忔敼銆?
+淇鍚庯細ShapeTest 鍒?case34锛堢涓€涓?rec5 鐢ㄤ緥锛夋椂 **asm 宕╂簝**锛岃鏄?rec5 鐨?iota 璺緞缁堜簬琚Е鍙戜簡锛?浣嗚璺緞鏈夋綔鍦ㄥ穿婧冿紙鍔ㄦ満/娆″墠鎻愯矾寰勬鍓嶄粠鏈鎵ц杩囷級銆?
+### 褰撳墠鐘舵€?
+- `findRec` 姝ラ暱宸蹭慨锛?56锛夛紝灏氭湭鎻愪氦鍓嶇殑楠岃瘉锛歋hapeTest 宕╁湪 case34
+- 宸插姞 `shape_prog.txt` 杩涘害鏂囦欢瀹氫綅宕╂簝鐢ㄤ緥
+
+### 涓嬩竴杞?
+鏋勯€犳渶灏忓崟渚嬶紙rec5 + ctor21/c22锛夊崟鐙窇 whnf(fuel=1)锛屽畾浣?iota 鍔ㄦ満/娆″墠鎻愯矾寰勭殑宕╂簝鐐广€?
