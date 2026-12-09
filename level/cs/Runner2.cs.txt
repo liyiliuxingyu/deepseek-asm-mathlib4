@@ -96,6 +96,12 @@ public static class REF {
   }
 
   public static E Head(E e) { while (e.Tag == 5) e = e.Kids[0]; return e; }
+  public static E BetaRev(E hd, List<E> args) {
+    E r = hd; int i = 0;
+    while (i < args.Count && r.Tag == 6) { r = Subst(r.Kids[1], args[i]); i++; }
+    for (; i < args.Count; i++) r = E.App(r, args[i]);
+    return r;
+  }
   public static List<E> Spine(E e) { var l = new List<E>(); while (e.Tag == 5) { l.Add(e.Kids[1]); e = e.Kids[0]; } l.Reverse(); l.Add(e); return l; }
   public static E Whnf(E e, int fuel) {
     while (fuel-- > 0) { E s = Step(e); if (s == null) break; e = s; }
@@ -110,6 +116,12 @@ public static class REF {
       if (natR != null) { kind = 6; return natR; }
       var sp = Spine(e);
       E h = sp[sp.Count - 1];
+      if (h.Tag == 6 && sp.Count > 1) {
+        var args = new List<E>();
+        for (int q = 0; q < sp.Count - 1; q++) args.Add(sp[q]);
+        kind = 4;
+        return BetaRev(h, args);
+      }
       if (h.Tag == 4 && h.A == 1) {
         kind = 1;
         E r = E.Lit(7);
@@ -795,8 +807,40 @@ public static class Runner {
       if (len >= 32) { tag = (long)(bf((ulong)((0 << 1) | 1)) >> 1); val = (long)(bf((ulong)((8 << 1) | 1)) >> 1); }
       bool ok = len == 32 && tag == 9 && (i >= expected.Length || val == expected[i]);
       sb.AppendLine("case " + i + ": len=" + len + " tag=" + tag + " val=" + val + (ok ? " OK" : " BAD"));
+      var dump = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 24 * 32; t += 32) {
+        long gt = (long)(bf((ulong)((t << 1) | 1)) >> 1);
+        long ga = (long)(bf((ulong)(((t + 8) << 1) | 1)) >> 1);
+        dump.Append(gt).Append(':').Append(ga).Append(' ');
+      }
+      sb.AppendLine("  first24=" + dump);
       Marshal.FreeHGlobal(o);
     }
     return "env cases=" + cases.Count + "\n" + sb.ToString();
+  }
+
+  public static string BetaGo(byte[] blob, int whnfOff, int rootOff, int byteOff) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    E lam2 = E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.Bvar(1), E.Bvar(0))));
+    E lam3 = E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.Bvar(2), E.Bvar(1)), E.Bvar(0)))));
+    E e2 = E.App(E.App(lam2, E.Lit(1)), E.Lit(2));
+    E e3 = E.App(E.App(E.App(lam3, E.Lit(7)), E.Lit(8)), E.Lit(9));
+    E e1 = E.App(E.Lam(E.Const(3), E.Bvar(0)), E.Lit(5));
+    E[] es = new E[] { e1, e2, e3 };
+    var sb = new StringBuilder();
+    for (int i = 0; i < es.Length; i++) {
+      int root; byte[] d = Build(es[i], out root);
+      int tbl = d.Length - 32;
+      IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+      for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+      Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((200 << 1) | 1)) >> 1;
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)len; t += 32) got.Append(((long)(bf((ulong)(((t) << 1) | 1)) >> 1))).Append(',');
+      E refr = REF.Whnf(es[i], 100);
+      sb.AppendLine("case " + i + " got=" + got + " exp=" + Tags(refr));
+      Marshal.FreeHGlobal(o);
+    }
+    return sb.ToString();
   }
 }

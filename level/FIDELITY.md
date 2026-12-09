@@ -240,3 +240,53 @@ RULE <recNameId> <ctorNameId> <nfields> <root>
 
 C# 侧把 BUFFER 字节原样嵌入，再追加 body/ctor/rec/rule/header 节点
 （偏移都相对缓冲基址，正好与 asm 的 `tblOrigBase` 约定一致）。
+
+## 12. 多参数 betaRev 实现（本轮完成）
+
+原实现只处理 `App(lam, a)` 的单参数 beta；真实 `Nat.add` 的 body 是
+`fun m n => Nat.rec ...`，`Nat.add 2 3` 的归约需要 **betaRev**（一次应用多个实参）。
+
+实现对（asm 与 C# 参照同步，语义对齐 Lean 的 `Expr.betaRev`）：
+
+```
+r = body(lam)            ; 剥第一层
+r = r[arg0/bvar0]        ; subst
+k = 1
+while k < n 且 r 是 lam:  r = body(r)[arg_k/bvar_k]; k++
+while k < n:             r = App(r, arg_k); k++
+```
+
+要点：asm 在第一轮从 **输入基址** 读、之后从 **输出基址（obase）** 读；
+`copyNode` 的 subst 分支在拷贝实参时临时把 curBase 切回 ibase（实参始终在输入树里）。
+
+验证：
+
+| 测试 | 结果 |
+|---|---|
+| 手工用例 `(lam x => x) 5` | asm = 9 ✓ |
+| `(lam x y => x y) 1 2` | asm = 9,9,5 ✓ |
+| `(lam x y z => x y z) 7 8 9` | asm = 9,9,5,9,5 ✓ |
+| 回归 whnf | 200/200 × 2 seed ✓ |
+| 回归 lazy2 | 200/200 × 3 seed ✓ |
+
+## 13. EnvGo 调试发现：真实 Nat 归约需要「Nat 运算名 → opcode」映射
+
+真实表上 `Nat.add 2 3` 的输出是 `Nat.rec` 应用（未被 beta 后卡住），原因：
+
+- 我们的 `reduceNat?` 用 **合成 id 50–64** 识别 Nat 运算；
+- 真实环境里 `Nat.add` 的名字哈希是 700045037，识别不了；
+- 而 `Nat.rec ... 2` 的 major 是 **literal**（tag 9），不是构造子应用，
+  Lean kernel 也不会对 literal major 做 iota —— Lean 的 `Nat.add 2 3` 走的是 `reduceNat?`。
+
+### 下一轮方案
+
+表格式加一个 **nat-op 映射**节点：
+
+```
+natop (32B): [65, opcode, nameId, next]
+```
+
+asm 的 nat 检查先查该表（nameId → opcode），再按 opcode 计算；
+保留 50–64 合成 id 作为 fallback（现有测试不受影响）。导出器为
+`Nat.succ/add/sub/mul/div/mod/pow/gcd/beq/ble/land/lor/xor/shiftLeft/shiftRight`
+写入对应 nameId。

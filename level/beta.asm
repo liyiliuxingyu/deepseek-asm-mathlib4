@@ -62,6 +62,12 @@ lzCtorName: resq 1
 lzNparams: resq 1
 lzNfields: resq 1
 lzNMotives: resq 1
+brN: resq 1
+brK: resq 1
+brPtr: resq 1
+brAcc: resq 1
+brRes: resq 1
+brBase: resq 1
 lzNMinors: resq 1
         align 8
 iotaFinal: resq 64
@@ -398,7 +404,13 @@ copyNode:
         mov     rax, [rel subst]
         mov     qword [rel subst], 0
         push    rax
+        mov     r9, [rel curBase]
+        push    r9
+        mov     r9, [rel ibase]
+        mov     [rel curBase], r9
         call    copyNode
+        pop     r9
+        mov     [rel curBase], r9
         mov     rdx, rax
         pop     rax
         mov     [rel subst], rax
@@ -1585,7 +1597,7 @@ l_exprStepBaT:
         mov     rcx, r13
         call    spine
         cmp     rax, -1
-        je      .beta
+        je      .beta_head
         mov     rcx, rax
         call    findRec
         test    rax, rax
@@ -1841,6 +1853,92 @@ l_exprStepBaT:
 .deep_done:
         inc     qword [rel projOk]
         mov     [rel betaRootVal], r15
+        mov     rax, [rel betaLen]
+        lea     rax, [rax*2+1]
+        jmp     .out
+.beta_head:
+        ; 多参数/嵌套 lambda 的 betaRev（对齐 Lean 的 Expr.betaRev）
+        cmp     qword [r13], 5
+        jne     .beta
+        mov     rax, [rel spineN]
+        test    rax, rax
+        jz      .beta
+        mov     [rel brN], rax
+        mov     r12, [rel headNode]
+        cmp     qword [r12], 6
+        jne     .beta
+        ; spineArgs（最外层在前）反转成 first-to-last 存进 iotaFinal
+        mov     r9, [rel brN]
+        lea     r11, [rel spineArgs]
+        lea     r8,  [rel iotaFinal]
+        xor     rax, rax
+.br_cp:
+        cmp     rax, r9
+        jae     .br_cp_done
+        mov     rcx, r9
+        sub     rcx, rax
+        dec     rcx
+        mov     rcx, [r11 + rcx*8]
+        mov     [r8 + rax*8], rcx
+        inc     rax
+        jmp     .br_cp
+.br_cp_done:
+        ; r = copy(body(headLam), subst=arg0)
+        mov     [rel curBase], r14
+        mov     rcx, [r12+16]
+        add     rcx, r14
+        lea     r11, [rel iotaFinal]
+        mov     r11, [r11]
+        add     r11, r14
+        mov     [rel subst], r11
+        call    copyNode
+        mov     qword [rel subst], 0
+        mov     [rel brAcc], rax
+        mov     qword [rel brK], 1
+.br_strip:
+        mov     rax, [rel brK]
+        cmp     rax, [rel brN]
+        jae     .br_done
+        ; 当前 r 在输出缓冲；tag==6 则继续剥一层
+        mov     rbx, [rel obase]
+        add     rbx, [rel brAcc]
+        cmp     qword [rbx], 6
+        jne     .br_apply
+        mov     rax, [rel obase]
+        mov     [rel curBase], rax
+        mov     rcx, [rbx+16]
+        add     rcx, rax
+        mov     rax, [rel brK]
+        lea     r11, [rel iotaFinal]
+        mov     r11, [r11 + rax*8]
+        add     r11, r14
+        mov     [rel subst], r11
+        call    copyNode
+        mov     qword [rel subst], 0
+        mov     [rel brAcc], rax
+        inc     qword [rel brK]
+        jmp     .br_strip
+.br_apply:
+        mov     rax, [rel brK]
+        cmp     rax, [rel brN]
+        jae     .br_done
+        mov     [rel curBase], r14
+        lea     r11, [rel iotaFinal]
+        mov     rcx, [r11 + rax*8]
+        add     rcx, r14
+        call    copyNode
+        mov     rcx, rax
+        mov     rdx, [rel brAcc]
+        mov     rax, 5
+        xor     r8d, r8d
+        call    emit4
+        mov     [rel brAcc], rax
+        inc     qword [rel brK]
+        jmp     .br_apply
+.br_done:
+        mov     rax, [rel brAcc]
+        mov     qword [rel stepKind], 4
+        mov     [rel betaRootVal], rax
         mov     rax, [rel betaLen]
         lea     rax, [rax*2+1]
         jmp     .out
