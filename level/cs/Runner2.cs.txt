@@ -128,22 +128,36 @@ public static class REF {
         for (int k = 0; k < sp.Count - 1; k++) r = E.App(r, sp[k]);
         return r;
       }
-      if (h.Tag == 4 && h.A == 10 && sp.Count >= 2) {
-        if (sp.Count < 3) return null;
-        E maj = sp[2];
-        var ms = Spine(maj);
-        E c = ms[ms.Count - 1];
-        // C(20): nparams=2, nfields=2 → App(field0, field1)
-        if (c.Tag == 4 && c.A == 20 && ms.Count == 5) { kind = 2; return E.App(ms[2], ms[3]); }
-        // D(30): nparams=1, nfields=1 → field0
-        if (c.Tag == 4 && c.A == 30 && ms.Count == 3) { kind = 2; return ms[1]; }
-      }
-      if (h.Tag == 4 && h.A == 20 && sp.Count >= 4) {
-        E maj = sp[3];
-        var ms = Spine(maj);
-        E c = ms[ms.Count - 1];
-        // E(40): nparams=1, nfields=2, rhs = App(App(bvar2,bvar3),bvar4)
-        if (c.Tag == 4 && c.A == 40 && ms.Count == 4) { kind = 2; return E.App(E.App(sp[2], ms[1]), ms[2]); }
+      // 逐字镜像 asm iota（守卫、取参顺序、extras）
+      if (h.Tag == 4 && (h.A == 10 || h.A == 20)) {
+        int recName = (int)h.A;
+        int nM = recName == 10 ? 0 : 1, nm = recName == 10 ? 0 : 1;
+        int majorIdx = recName == 10 ? 2 : 3;
+        int argN = sp.Count - 1;
+        if (argN > majorIdx) {
+          E maj = sp[majorIdx];
+          var ms = Spine(maj);
+          int mn = ms.Count - 1;
+          E c = ms[mn];
+          if (c.Tag == 4) {
+            int cp = -1, nf = -1;
+            if (c.A == 20) { cp = 2; nf = 2; }
+            else if (c.A == 30) { cp = 1; nf = 1; }
+            else if (c.A == 40) { cp = 1; nf = 2; }
+            if (cp >= 0 && cp + nf == mn && argN >= cp + nM + nm + 1) {
+              int fieldsBase = cp + nM + nm;
+              E res = null;
+              if (c.A == 20) res = E.App(ms[cp], ms[cp + 1]);
+              else if (c.A == 30) res = ms[cp];
+              else if (c.A == 40) res = E.App(E.App(sp[cp + nM + nm - 1], ms[cp]), ms[cp + 1]);
+              if (res != null) {
+                for (int q = majorIdx + 1; q < argN; q++) res = E.App(res, sp[q]);
+                kind = 2;
+                return res;
+              }
+            }
+          }
+        }
       }
       return null;
     }

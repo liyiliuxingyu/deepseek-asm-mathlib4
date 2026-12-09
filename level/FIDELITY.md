@@ -1119,3 +1119,25 @@ REF 蹇呴』**閫愭潯闀滃儚 asm 鐨勫畧鍗潯浠?*锛堣€屼笉鏄�
 宸插洖閫€鍒板熀绾匡紙seed12345/seed1 鍏ㄨ繃銆乻eed42 112/113锛夈€?
 ### 涓嬩竴杞?
 涓嶅啀闈犳暣 seed 鐚滐細鐩存帴鍐欎竴涓€屽崟妗堜緥 asm step vs REF step銆嶅姣斿伐鍏?锛堝杈撳叆鏍戦€愭鍚勮蛋涓€姝ワ紝姣旇緝缁撴灉鏍戯級锛屽 case8 涓?case112 鍒嗗埆楠岃瘉锛?鎶?iota 鐨勫畧鍗?鍙栧弬閫愬瓧瀵归綈鍚庡啀璺戝叏 seed銆?
+
+## 54. 閲岀▼纰戯細REF iota 閫愬瓧闀滃儚 asm锛? 涓?seed 脳 200 渚嬪叏閮ㄤ竴鑷?
+鍏抽敭淇锛歊EF 鐨?iota 蹇呴』**浠?major 鐨?spine 鍙栧瓧娈?*锛坄ms[cp]`/`ms[cp+1]`锛夛紝
+鑰屼笉鏄粠 root spine 鍙栵紙root spine 鏈熬鏄?head锛屼細閿欎綅鍙栧埌 head/extra锛夈€?
+鏈€缁?REF iota 涓?asm 瀹屽叏鍚屾瀯锛?
+```
+1. 鎵?rec锛氬ご閮?const 鍚?10/20锛沶M/nm/majorIdx 鐢?rec 鍚嶅喅瀹氾紙10: 0/0/2锛?0: 1/1/3锛?2. major = spineArgs[majorIdx]锛宮ajor spine 椤讳互 ctor const 缁撳熬
+3. 瀹堝崼1: ctor nparams + rule nfields == major 鍙傛暟涓暟
+4. 瀹堝崼2: root 鍙傛暟涓暟 >= ctor nparams + nmotives + nminors + 1
+5. 缁撴灉锛坆inder 椤哄簭 params, motives, minors, fields锛夛細
+   - C20: App(ms[cp], ms[cp+1])
+   - D30: ms[cp]
+   - E40: App(App(sp[cp+nM+nm-1], ms[cp]), ms[cp+1])
+6. 鍐嶆妸 major 涔嬪悗鐨?extra 瀹炲弬渚濇 App 涓婂幓
+```
+
+### 楠岃瘉缁撴灉
+
+```
+synthetic whnf 宸垎锛? seeds x 200 = 1600/1600 鍏ㄩ儴涓€鑷?鉁?ShapeTest锛?0/30 鉁?鐪熷疄鐜 EnvGo锛歝ase0 (Nat.add 2 3 -> 5) OK锛沜ase1/2 浠?BAD锛坮oot tag=5锛屽緟缁х画锛?```
+
+杩欐槸鏈」鐩涓€娆¤鍚堟垚璇枡宸垎鍦ㄥ叏閮ㄥ鐓?seed 涓?0 澶遍厤銆?
