@@ -914,4 +914,64 @@ public static class Runner {
     Marshal.FreeHGlobal(o);
     return sb.ToString();
   }
+
+  public static string ShapeTest(byte[] blob, int whnfOff, int rootOff, int byteOff) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    E lam = E.Lam(E.Const(3), E.Bvar(0));
+    E lamBig = E.Lam(E.App(E.Const(20), E.Bvar(0)), E.App(E.Bvar(1), E.Bvar(0)));
+    E[] es = new E[] {
+      E.App(lam, lam),
+      E.App(lam, E.App(lam, E.Lit(1))),
+      E.App(lamBig, E.Lit(2)),
+    };
+    var sb = new StringBuilder();
+    for (int i = 0; i < es.Length; i++) {
+      int root; byte[] d = Build(es[i], out root);
+      int tbl = d.Length - 32;
+      IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+      for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+      Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((50 << 1) | 1)) >> 1;
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      sb.AppendLine("case " + i + " len=" + len + " got=" + got + " exp=" + Tags(REF.Whnf(es[i], 50)));
+      Marshal.FreeHGlobal(o);
+    }
+    return sb.ToString();
+  }
+
+  public static string Step2Test(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    ulong len1 = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((2 << 1) | 1)) >> 1;
+    long root1 = (long)(rf(1) >> 1);
+    byte[] out1 = new byte[len1];
+    for (int k = 0; k < (int)len1; k++) out1[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+    var sb = new StringBuilder();
+    sb.AppendLine("whnf2: len=" + len1 + " root=" + root1);
+    // 第二对象：原对象 + 输出树副本（表偏移不变）
+    int T = ((d.Length + 63) / 64) * 64;
+    int total = T + (int)len1 + 64;
+    IntPtr o2 = Marshal.AllocHGlobal(24 + total);
+    for (int k = 0; k < 24 + total; k++) Marshal.WriteByte(o2, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o2, 24), d.Length);
+    Marshal.Copy(out1, 0, IntPtr.Add(o2, 24), (int)len1);
+    for (int fuel = 1; fuel <= 3; fuel++) {
+      ulong ln = fn(o2, (ulong)((root1 << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)ln && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      sb.AppendLine("isolated fuel=" + fuel + ": len=" + ln + " tags=" + got);
+    }
+    E r2 = REF.Whnf(e, 2);
+    E r3 = REF.Whnf(e, 3);
+    sb.AppendLine("ref3: " + Tags(r3));
+    Marshal.FreeHGlobal(o); Marshal.FreeHGlobal(o2);
+    return sb.ToString();
+  }
 }

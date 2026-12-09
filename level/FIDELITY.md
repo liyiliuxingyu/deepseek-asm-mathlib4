@@ -443,3 +443,20 @@ step3: kind=4(beta)  root=480  in=A     -> nc=1 len 224              <- 卡住
 
 构造直接用例：App(Lam(type=含 binder 的大表达式, body=bvar0), Lam(...))，
 对照 asm 与参照，锁定 betaT/copyNode 在「lam 类型含 binder」时的错误；修好后跑完整回归。
+## 19. 隔离实验：asm 本身能收敛，但 whnf 循环提前 noCopy 停止
+
+`Runner.Step2Test`：先用 whnf(fuel=2) 拿到 iota 之后的输出树（288 字节，App(lam,lam)），
+把它整体作为新输入（放在新对象数据区偏移 0，表偏移不变），再用不同 fuel 跑：
+
+```
+isolated fuel=1: len=512 tags=31,4,9,5,31,4,25,20,21,...   （错，但会继续）
+isolated fuel=2: len=224 tags=31,4,31,4,1,6,6
+isolated fuel=3: len=128 tags=31,4,1,6   <-- 正确结果！
+ref3:            31,4,1,6
+```
+
+即 **asm 的各个 step 本身能在 3 步内走到正确答案**，但完整 whnf 运行在第 4 步时
+因为某条路径设置了 `noCopy=1` 而提前停止（停在 224 字节的中间态）。
+
+下一步：给各子函数（betaT / iotaT / projT / stepT 的 nocopy 分支）分别加计数器，
+确定是哪条路径在 224 树上误判 nocopy。
