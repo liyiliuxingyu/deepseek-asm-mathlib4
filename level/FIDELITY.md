@@ -1111,3 +1111,11 @@ REF 蹇呴』**閫愭潯闀滃儚 asm 鐨勫畧鍗潯浠?*锛堣€屼笉鏄�
 1. 鍦?REF 閲屽疄鐜颁笌 asm 鐩稿悓鐨?arity 妫€鏌ワ細`nparams + nfields == majorArgsCount`銆?   `spineN >= nparams+nmotives+nminors+1`锛?2. 鍙湁閫氳繃瀹堝崼鏃舵墠鍋?iota锛涘惁鍒?REF 涔熻繑鍥?null锛堜笌 asm nocopy 瀵归綈锛夈€?
 ### 涓嬩竴杞?
 鎶?asm 鐨勫畧鍗潯浠堕€愭潯缈昏瘧杩?REF 閫氱敤 iota锛屽啀璺戜簲 seed銆?
+
+## 53. REF iota 瀹堝崼闀滃儚灏濊瘯锛堢浜屾锛変粛涓嶄竴鑷达紱鍥為€€
+
+鎸?asm 鐨勫畧鍗炕璇戯紙G1: major 鍙傛暟鏁?== cp+nf锛汫2: spineN >= cp+nM+nm+1锛夊苟搴旂敤 extra args锛?缁撴灉 seed12345 浠嶅湪 case8 澶辫触銆傝鏄庡畧鍗潯浠朵笌**鍙栧弬椤哄簭**浠嶆湁缁嗚妭宸紓锛?
+- asm 鐨?iotaFinal = [params, motives, minors, fields, major, extra]锛?- REF 鐢?cp 浣?nparams锛屼絾 asm 鐨?`lzNparams` 鍙兘鏉ヨ嚜 rule 鐨?ctor 鎴?major 鐨?ctor锛岄渶瑕侀€愬瓧鏍稿锛?- extras 鐨勭储寮曡捣鐐癸紙majorIdx+1锛変篃瑕佷笌 asm 鐨勫弽杞悗椤哄簭涓€鑷淬€?
+宸插洖閫€鍒板熀绾匡紙seed12345/seed1 鍏ㄨ繃銆乻eed42 112/113锛夈€?
+### 涓嬩竴杞?
+涓嶅啀闈犳暣 seed 鐚滐細鐩存帴鍐欎竴涓€屽崟妗堜緥 asm step vs REF step銆嶅姣斿伐鍏?锛堝杈撳叆鏍戦€愭鍚勮蛋涓€姝ワ紝姣旇緝缁撴灉鏍戯級锛屽 case8 涓?case112 鍒嗗埆楠岃瘉锛?鎶?iota 鐨勫畧鍗?鍙栧弬閫愬瓧瀵归綈鍚庡啀璺戝叏 seed銆?
