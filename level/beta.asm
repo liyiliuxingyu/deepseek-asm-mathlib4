@@ -1556,6 +1556,44 @@ l_exprProjBaT:
         pop     rbx
         ret
 
+; ---------------------------------------------------------------- findNatOp
+; rcx = name -> rax = opcode（50..64）或 -1
+findNatOp:
+        push    rbx
+        mov     rbx, [rel tblPtr]
+        cmp     qword [rbx], 60
+        jne     .none
+        mov     rax, [rbx+32]
+        test    rax, rax
+        jz      .none
+        test    rax, 7
+        jnz     .none
+        mov     rdx, rbx
+        sub     rdx, [rel tblOrigBase]
+        cmp     rax, rdx
+        jae     .none
+        mov     rbx, rax
+        add     rbx, [rel tblOrigBase]
+.loop:
+        cmp     qword [rbx], 65
+        jne     .none
+        cmp     qword [rbx+16], rcx
+        je      .hit
+        mov     rax, [rbx+24]
+        test    rax, rax
+        jz      .none
+        mov     rbx, rax
+        add     rbx, [rel tblOrigBase]
+        jmp     .loop
+.hit:
+        mov     rax, [rbx+8]
+        jmp     .out
+.none:
+        mov     rax, -1
+.out:
+        pop     rbx
+        ret
+
 ; ---------------------------------------------------------------- findRec
 ; rcx = name -> rax = 1/0
 findRec:
@@ -1665,7 +1703,14 @@ l_exprStepBaT:
         add     rax, r14
         cmp     qword [rax], 4
         jne     .nat_bin
-        cmp     qword [rax+8], 50
+        mov     rbx, [rax+8]
+        mov     rcx, rbx
+        call    findNatOp
+        cmp     rax, -1
+        jne     .nat_succ_chk
+        mov     rax, rbx
+.nat_succ_chk:
+        cmp     rax, 50
         jne     .no_nat
         mov     rcx, [r13+16]
         add     rcx, r14
@@ -1682,16 +1727,24 @@ l_exprStepBaT:
 .nat_bin:
         cmp     qword [rax], 5
         jne     .no_nat
+        mov     r15, rax
         mov     rcx, [rax+8]
         add     rcx, r14
         cmp     qword [rcx], 4
         jne     .no_nat
         mov     rbx, [rcx+8]
+        mov     rcx, rbx
+        call    findNatOp
+        cmp     rax, -1
+        jne     .nat_bin_map
+        mov     rax, rbx
+.nat_bin_map:
+        mov     rbx, rax
         cmp     rbx, 51
         jb      .no_nat
         cmp     rbx, 64
         ja      .no_nat
-        mov     rcx, [rax+16]
+        mov     rcx, [r15+16]
         add     rcx, r14
         cmp     qword [rcx], 9
         jne     .no_nat
