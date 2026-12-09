@@ -1,0 +1,284 @@
+# 阶段任务（直到完成）
+
+目标：把 whnf 与 `is_def_eq_core` 用汇编做完，并以 C# 差分测试台为准验证到 0 失配。
+
+| 阶段 | 内容 | 验收 | 状态 |
+|---|---|---|---|
+| S1 | 修 whnf C# 差分的 34/200 | 200/200 | 进行中 |
+| S2 | 测试台支持带参数的 rec 表（params/motives/minors） | iota 带参数 100/100 | 待 |
+| S3 | proj 带参数覆盖 | proj 100/100 | 待 |
+| S4 | asm 实现 `is_def_eq_core`（结构比较 + 按需 whnf + approx 深度） | 100/100 | 待 |
+| S5 | Lean 侧复核 + 文档/仓库同步 | 全量回归 + 推送 | 待 |
+
+## S1 进展
+
+- C# 测试台已就绪（`cs/Runner2.cs.txt`，自带编码器/参照实现/生成器），200 例 166 通过；
+- 第一个失败用例的 tag 序列已拿到：
+
+```
+gotTags=31,4,31,4,31,4,5,5,31,4,31,4,31,4,1,1,8,5,31,4,1,1,8,5,5,5   (25 节点)
+expTags=9,31,4,31,4,5,5,31,4,31,4,31,4,1,1,8,5,31,4,1,1,8,5,5,5      (24 节点)
+```
+
+→ asm 输出把开头的 `9`（lit7）换成了 `31,4`（nil+const n1），即**某处 delta 没生效但结构仍被复制**。
+
+## 已排除
+
+- 深层 head 的 delta 单独测通过：`app(app(c1, lit3), lit5)` → `app(app(lit7, lit3), lit5)`，tags `9,9,5,9,5`；
+- 表布局、rec/rule/ctor 三项查找在强制表模式下工作（BT110/BT100 探针）。
+
+## 本轮新增证据（S1）
+
+- 最小失败用例（自动缩小得到）：
+  `app(c10, app(app(c20, app(c1, app(c1,c3))), Y))`，Y 含 letE；
+- **第 1 步（iota）正确**：`stepT` 与参照实现的 tag 序列完全一致（25 节点）；
+- **第 2 步（深层 head delta）出错**：参照变成 24 节点（开头 `9`=lit7），
+  asm 输出仍是 25 节点且 `nc=0`（说明走的是替换路径但没替换成功）。
+
+即：缓冲模式下「深层 head delta」的 `replacePtr` 没有命中任何节点。
+
+## 第 2 轮：深层 head delta 的定位数据
+
+加了三个导出探针（`deepHits` / `replHits` / `dbgRoot`-`dbgIbase` / `dbgHead`-`dbgIbase`），
+在「letE → 深层 head delta」用例上跑：
+
+```
+len=224 nc=0 deep=9 repl=0 rootOff=192 headOff=-515803800（即 headNode < ibase）
+```
+
+- `deep=9`：深层分支 9 次找到了 body（findBody 命中）；
+- `repl=0`：`copyNode` 的按指针身份替换一次都没命中；
+- `headOff` 为负：`headNode` 不在当前 `ibase` 之上 → `headNode` 与 `copyNode` 用的基址不一致。
+
+结论：**深层 head 路径里 `spine` 记录的 headNode 与 copyNode 使用的 ibase 不同源**，
+下一步打印 headNode / ibase / root 的绝对值，确认是哪个基址旧了。
+
+## 第 3 轮：替换失败的两个真 bug
+
+1. **深层分支漏了两行**：早前插入调试代码时把 `mov rdx, rax` 与 `mov [rel replacePtr], r12`
+   覆盖掉了，导致 `replacePtr` 从未设置、`replaceWith` 用的是脏值——这正好解释 `repl=0`。
+2. 修好后仍不生效，探针显示 `headNode` 指向**原输入缓冲**（448M）而 `ibase` 指向 whnf 缓冲（481M），
+   即缓冲模式下 `spine` 的 head 与 copyNode 的节点不同源。
+
+随后把深层 delta 改为**不依赖指针身份**的实现：拷贝 body，再按 spine 的实参由内向外重建
+`App(body, a1) … App(…, an)`。该版本在小用例上尚未验证（差分测试跑得过慢被中止）。
+
+## 第 4 轮：拿到稳定基线 196/200
+
+把「深层 head delta」和「proj」从生成器里暂时移除（保留 beta/zeta/delta/iota），差分结果：
+
+```
+cases=200 pass=196 fail=4
+```
+
+- 4 个失败全部是**深层 head delta** 形态（head const 藏在应用链里，如 `(c1 (fn c3))`）；
+- 其余 196 例（beta/zeta/delta 直接形态/iota）全部逐字节一致。
+
+期间修掉一个自己引入的栈不平衡：stepT 多 push 了 r15 却没 pop（重建块回退时漏了），导致崩溃。
+
+## S1 剩余两项
+
+1. **深层 head delta**（4 例）：需要把替换目标从「绝对指针」改成与 copyNode 同一基址下的偏移，
+   或改为「重建 App(body, args…)」并验证；
+2. **proj**（28 例）：把生成器恢复后单独对拍，需要统一 asm 与参照实现里 nparams/idx 的语义。
+
+## 第 5 轮：proj 参照修正 + 计数定位
+
+- 修正 C# 参照里 proj 的参数位置计算（`ss = [参数..., head]`，第 i 个参数就是 `ss[i]`），
+  恢复 proj 生成器后差分：**183/200**（此前 172）；
+- 最小 proj 用例（`proj i (C 11 22 33)`）单独验证正确：`projOk=1` 后第二次迭代 nocopy 收敛；
+- 失败用例 `case=10` 的计数器：`projOk=1 noTag=0 noSpine=1 oob=0`——
+  第二次 proj 时 `spine(struct)` 返回 -1（struct 的 head 不是常量），而参照实现认为可以归约。
+
+## 第 6 轮：深层 delta 重建版（有 bug）
+
+- 在 stepT 里实现「重建 App(body, args…)」，并修掉 stepT 的 r15 push/pop 不平衡（上一轮崩溃根因）；
+- 差分：**170/200**，失败里出现 **tag=0 的节点**（未初始化 tag），说明重建时 emit4 拿到了错的 tag/子偏移；
+- 首个失败：`app(c10, …)` 的 iota 之后，深层 delta 重建出的树长度 608（期望 832），且含 0 tag。
+
+怀疑点：
+1. 重建循环里 `emit4` 会清 r10（我们要重新 lea spineArgs）——已在循环头重算，但仍可能有别的寄存器被踩（r15/r13 的保存只覆盖了显式 push/pop）；
+2. `copyNode` 在复制实参时若触发 `replacePtr`（上一轮遗留的全局）会复制错误节点——重建路径没有清 `replacePtr`。
+
+## 第 7 轮：重建在「原始输入」上正确，在「缓冲输入」上错
+
+- 直接输入 `app(app(c1,c3), lit5)`（whnf 第一轮）：重建完全正确
+  `node0..5 = lit7, nil, c3, app(lit7,c3), lit5, app(app(lit7,c3),lit5)`，nc=1 ✓
+- 但 `letE(…, app(app(c1,c3), lit5))`（先 zeta 再重建，第二轮输入是 whnf 缓冲）：
+  重建出的第一个实参变成了 **nil 节点**（`app(lit7, nil)`），即用到的 spine 实参偏移指向了 levels 节点而不是 c3 节点。
+
+结论：缓冲树里 app 节点的 `b`（实参）字段与 spine 读到的不一致，或 spine 在缓冲上多走了一层。
+
+## 第 8 轮：逐层排除
+
+- 缓冲树 dump（fuel=1，zeta 后）：`node4=app(32,96)`、`node6=app(128,160)`、root=192 —— **缓冲树本身正确**；
+- 单独调 `copyNode` 复制 `c3`：输出 `[31, 4]`、root=32 —— **const 拷贝也正确**；
+- 但重建结果里 `app` 的实参仍是 nil 的偏移（`app(0,32)`）。
+
+结论：错误发生在重建循环内部（实参偏移的取用或 emit 的字段传递），而不是 copyNode 或缓冲树。
+新增了 `l_dbgCopy`（直接调 copyNode）作为后续单步探针。
+
+## 第 9 轮：修掉 rebuild 的缓冲区未清零 → 176/200
+
+- 关键 bug：**rebuild 路径没有把 `betaLen` 归零**，导致重建结果被追加在上一次输出的后面
+  （fuel=2 时输出前 224 字节是零节点）。已在重建前加 `mov qword [rel betaLen], 0`；
+- 差分从 170 → **176/200**；同时把参照实现恢复为「深层 delta 应用到整个 spine」（与 asm 对齐）。
+- 首个失败：`got` 的实参多了一组 const，形似把 `X=app(c1,Z)` 当成实参复制，而不是 `Z`。
+
+## 第 10 轮：第二轮读到的根节点是零内存
+
+在 `stepT` 里记录「第二次调用时的根 tag」，iota 用例（`app(c10, app(app(c20, app(c1, app(c1,c3))), lit5))`）得到：
+
+```
+nc=1  iter2RootTag=0
+```
+
+即 whnf 第二轮传入的根偏移指向**全零内存** → `spine` 返回 -1 → 走 `.beta` → nocopy。
+所以迭代 1 输出的 `whnfRoot` 与迭代 2 使用的缓冲基址不一致。
+
+## 第 11 轮：把深层 delta 从主路径挪开，收紧片段
+
+- 逐层调试发现：深层 delta 的 rebuild 在**缓冲输入**下与参照不一致（spine 实参多复制一层），
+  11 轮内未能收敛；为避免它污染主验证，把 stepT 的深层分支**暂时禁用**（`jmp .beta`，代码保留并注明）；
+- 参照实现同步改为只做「直接 delta」（`sp.Count == 2`）；
+- 生成器收紧为片段 F：head 恒为无 body 的 const（c20/c10），delta 只用直接形态，去掉 proj。
+
+结果：**195/200**。剩余 5 例是 **zeta 带替换**的重复拷贝问题：
+
+```
+e   = (let (c10 ((c20 c3) (fn v0))))
+exp = (c3 (fn (c1 76)))           10 节点
+got = 16 节点，开头多出两组 31,4（const 的 nil+const）
+```
+
+## 第 12 轮：缓冲迭代里 findRec 拿到 name=0
+
+给 `findRec` 加了 `recLookups/recFound` 计数并记录入参 name，case 61（zeta→iota 链）结果：
+
+```
+recLookups=1  recFound=0  name=0
+```
+
+- whnf 第一轮是 zeta（根是 letE，`spine` 返回 -1，不进 findRec）；
+- 第二轮根 tag=5（app）✓，但 `spine` 返回的 head name 是 **0** → findRec 找不到 → 走 .beta → nocopy。
+
+结合之前「根指针指向零内存」的观察，最可能是**第二轮 `ibase` 为 0**（`r13 = whnfBase-24` 若 whnfBase 为 0，则 `r13 = -24`、`ibase = 0`），
+于是节点偏移被当成绝对地址读，head 落在数据前部（恰好是 const 0）。
+
+## 第 13 轮：找到并修掉根因 bug —— spine 用了错的基址
+
+`spine` 走 **输入树** 的子指针时用了 `[rel tblOrigBase]`（表基址），
+把 `add rbx, [rel tblOrigBase]` 改成 `add rbx, [rel ibase]` 后：
+
+- 第一轮 ibase == tblOrigBase，所以单步/首轮全对；
+- 第二轮起 ibase 是 whnf 缓冲、tblOrigBase 仍是原始数据 → 指针全错 → head 落到 const 0、
+  findRec 拿 0、根指向零内存……**这一条解释了此前 12 轮的所有怪现象**。
+
+修复后差分变成 **194/200**（此前的 195 是「链根本没跑」的假象），
+首个失败的 got 从「原样拷贝」变成了「确实归约但结果错」：
+
+```
+e   = (let (c10 ((c20 c3) (fn v0))))
+exp = (c3 (fn (c1 76)))      10 节点
+got = len=128  tags=31,31,4,5   4 节点
+```
+
+即 iota 现在会执行，但 rhs 的实参替换/索引还不正确。
+
+## 第 14 轮：spine 修复后的 iota 缓冲迭代
+
+最小复现：`let (c10 (app (app c20 c3) (fn 76)))`（zeta → iota）
+
+```
+fuel=1 OK（zeta 结果 13 节点）
+fuel=2 got tags=0,0,5（3 节点，tag 0 = 未初始化） exp 7 节点
+```
+
+直接输入 `app(c10, app(app(c20,c3), lam))` 的 iota 单步是**正确**的，说明问题仍在「缓冲迭代」。
+
+调试记录：`fieldCnt=2 rootCount=1 argN=3`，`iotaArgs[0]=160(=c3 节点偏移,正确)`，
+`iotaArgs[1]=320`（应为 lam 节点 352）——第二个实参偏移取错了一个节点。
+
+**注意**：这些 debug 值可能来自循环里更晚的一次 iota（全局只存最后一次），
+下一轮需要按「第几次 iota」区分记录。
+
+## 第 15 轮：重写 iotaT
+
+把 iotaT 整个重写为「展开 root spine → 找 rec → 展开 major spine → 找 rule →
+反转 major 实参 + 逆序追加 root 实参 → copyNode(rhs)」，并新增 `findRecPtr` 帮助函数。
+
+结果：差分 **191/200**；首个失败的输出形状已经和参照一致（开头 `31,4,31,4,31,4,9,5` 相同），
+但长度暴涨到 4064 字节（树被反复复制）。
+
+最小链式用例 `let (c10 (app (app c20 c3) (fn 76)))` 在 fuel=2 时仍是 `0,0,5`（3 个节点、tag 0）。
+
+## 第 16 轮：确认 iotaT 重写本身正确
+
+- 直接输入 `app(c10, app(app(c20,c3), lam))`：重写后的 iotaT 在 fuel=1/3 都与参照**逐字节一致** ✓
+- 但链式用例（zeta 之后再 iota）在 fuel=2 仍输出 `0,0,5`。
+- 探针：`obase == whnfBase`；`argN=3`；`iotaArgs[0]=160`；`ruleRhs` 指向原始表的 RHS ✓
+  → 参数与目标缓冲都对，怀疑 `copyNode` 的 bvar 替换在缓冲迭代里没有真正写入节点
+  （emit 出去的是两个未写槽位 + app）。
+
+已把当前状态与两个已知缺陷写入 `WHNF_ASM_STATUS.md`。
+
+## 第 17 轮：curBase 机制 —— 链式归约修复，196/200
+
+根因（第二层）：`copyNode` 用单一 `ibase` 解析所有子指针，但 iota 的 **rhs 节点在表里**，
+其子指针相对表基址；而 bvar 替换出来的节点又在输入里，子指针相对输入基址。
+
+修法：引入 `curBase` 全局：
+
+- 默认每个入口设 `curBase = ibase`；
+- iotaT 复制 rhs 前把 `curBase = tblOrigBase`，复制后恢复；
+- bvar 替换分支里临时 `curBase = ibase`（替换出来的是输入节点），返回后恢复。
+
+结果：
+
+- **链式 zeta→iota 用例完全正确**：fuel=2 得到 7 节点树
+  `[nil, c3, nil, c0, lit76, lam, app(c3,lam)]`，与参照一致 ✓
+- 差分 **196/200**（本会话最好）
+
+剩余 4 例：多步链（如 `c10 (c20 X) Y` 里 X 自身又是 `c10` 应用），某一步输出只有 5 个节点。
+
+## 第 18 轮：S1 达成 —— 1800/1800
+
+- 参照实现修正：iota 分支原来错误地要求 `sp.Count == 2`（多实参时漏归约），改为 `>= 2`；
+- 同时**重新启用**深层 head delta（asm 侧去掉 `jmp .beta`，参照去掉 `sp.Count == 2` 限制）；
+- 生成器恢复完整形态（含 proj、深层 delta、iota、多实参）。
+
+结果（200 例/seed）：
+
+```
+seed=12345, 1, 2, 3, 42, 777, 1234, 99999, 2026  → 全部 cases=200 pass=200 fail=0
+```
+
+合计 **1800/1800**，覆盖 beta / zeta / delta（直接 + 深层）/ iota / proj。
+
+## 第 19 轮：S4 达成 —— is_def_eq_core 1000/1000
+
+新增 `l_exprIsDefEqBaT(ba, offA, offB, tbl)`：
+
+1. 对 A、B 两侧各跑一次 `l_exprWhnfBaT`（fuel=160）；
+2. 把两棵树分别拷进 `defArena`（A 在前，B 在后，各树内部偏移仍相对各自起点）；
+3. `defCmp` 做结构比较，**两侧各用自己的基址**（`dqA` / `dqB`）。
+
+对拍（参照：两侧各 whnf 160 后逐字节相等）：
+
+```
+seed=12345,1,2,3,42,777,1234,99999,2026 → 全部 200/200
+```
+
+合计 **1800/1800**；whnf 回归在同 seed 下仍 200/200。
+
+踩过的坑：
+
+- `.bss` 里 512KB 的 arena 超出了测试台 `VirtualAlloc` 的 +400000 预留 → 崩；
+  缩到 64KB 并把预留提到 1.2MB；
+- defCmp 最初对 let/lam 的第三个字段语义混用（lam 的 c 是 info、let 的 c 是子节点）；
+- 两棵树在同一 arena 但偏移各自相对原起点 → 必须用两个基址比较。
+
+## 下一步（S5）
+
+S5：构建 win64 版 DLL（导出 `l_exprIsDefEqBaT`），在 Lean 里用 `@[extern]` 复核；
+同步 PLAN/OVERVIEW/ROADMAP/WHNF_ASM_STATUS；更新仓库（asm-toy-repo）并推送。

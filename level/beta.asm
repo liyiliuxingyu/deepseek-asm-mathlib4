@@ -1,5 +1,14 @@
 ; beta.asm -- 受限 beta：app(lam t body) arg，body 只含 bvar 0、arg 闭合
         bits 64
+
+%macro SET_OBASE 0
+        mov     r11, [rel obaseOverride]
+        test    r11, r11
+        jnz     %%ob
+        lea     r11, [rel betaOut]
+%%ob:
+        mov     [rel obase], r11
+%endmacro
         section .bss
         align 16
 betaOut: resb 65536
@@ -17,6 +26,56 @@ recRules: resq 1
 ruleNfields: resq 1
 ruleRhs: resq 1
 fieldCnt: resq 1
+obase:   resq 1
+obaseOverride: resq 1
+noCopy:  resq 1
+headNode: resq 1
+deepHits: resq 1
+deepEnter: resq 1
+recLookups: resq 1
+recFound: resq 1
+curBase: resq 1
+dbgA: resq 1
+dbgB: resq 1
+dbgC: resq 1
+dbgD: resq 1
+spineWalk: resq 1
+it1Base: resq 1
+it1Root: resq 1
+spineNoApp: resq 1
+projNoTag: resq 1
+projNoSpine: resq 1
+projOob: resq 1
+projOk: resq 1
+pRootTag: resq 1
+pStructTag: resq 1
+pStructOff: resq 1
+pRootOff: resq 1
+defLenA: resq 1
+defRootA: resq 1
+dqbase: resq 1
+dqA: resq 1
+dqB: resq 1
+defArena: resb 65536
+dbgFirst: resq 1
+stepCalls: resq 1
+appPath: resq 1
+replHits: resq 1
+dbgRoot: resq 1
+dbgHead: resq 1
+dbgRepl: resq 1
+dbgIbase: resq 1
+bodyHits: resq 1
+recHits:  resq 1
+whnfTblAbs: resq 1
+tblForce: resq 1
+tblOrigBase: resq 1
+whnfTblOrig: resq 1
+whnfA:   resb 65560
+whnfB:   resb 65560
+whnfBase: resq 1
+whnfLen: resq 1
+whnfRoot: resq 1
 argN:    resq 1
 betaLen:  resq 1
 ibase:   resq 1
@@ -29,6 +88,39 @@ subst:   resq 1
         global l_exprIotaBaT
         global l_exprProjBa
         global l_exprProjBaT
+        global l_exprStepBaT
+        global l_exprWhnfBaT
+        global l_whnfByte
+        global l_whnfRoot
+        global l_noCopyVal
+        global l_bodyHitsVal
+        global l_deepHitsVal
+        global l_projStats
+        global l_deepEnterV
+        global l_pRootTag
+        global l_exprIsDefEqBaT
+        global l_recLookups
+        global l_recFound
+        global l_pStructTag
+        global l_pStructOff
+        global l_pRootOff
+        global l_projNoTag
+        global l_projNoSpine
+        global l_projOob
+        global l_deepEnterVal
+        global l_spineWalkVal
+        global l_it1Base
+        global l_it1Root
+        global l_spineNoAppVal
+        global l_stepCallsVal
+        global l_dbgVals
+        global l_dbgRootRaw
+        global l_dbgHeadV
+        global l_dbgHeadAbs
+        global l_dbgCopy
+        global l_dbgBaseAbs
+        global l_replHitsVal
+        global l_recHitsVal
         global l_betaByte
         global l_hasGE1
         global l_hasBvar
@@ -41,7 +133,7 @@ subst:   resq 1
 emit4:
         push    r9
         mov     r9, [rel betaLen]
-        lea     r10, [rel betaOut]
+        mov     r10, [rel obase]
         add     r10, r9
         mov     [r10], rax
         mov     [r10+8], rdx
@@ -235,6 +327,7 @@ copyNode:
         mov     rbx, rcx
         cmp     rbx, [rel replacePtr]
         jne     .norepl
+        inc     qword [rel replHits]
         mov     rcx, [rel replaceWith]
         mov     qword [rel replacePtr], 0
         call    copyNode
@@ -267,6 +360,13 @@ copyNode:
         je      .two
         ; 叶子：2,3,9,20,24,25,31 等
         mov     rax, [rbx]
+        test    rax, rax
+        jnz     .leaf_ok
+        mov     [rel dbgD], rbx
+        mov     rax, [rel ibase]
+        mov     [rel dbgB], rax
+        mov     rax, [rbx]
+.leaf_ok:
         mov     rdx, [rbx+8]
         mov     rcx, [rbx+16]
         mov     r8, [rbx+24]
@@ -290,6 +390,12 @@ copyNode:
         mov     rax, rdx
         jmp     .fin
 .bvar_args:
+        mov     [rel dbgA], rax
+        mov     rax, [rel argBase]
+        mov     [rel dbgB], rax
+        mov     rax, [rel ibase]
+        mov     [rel dbgC], rax
+        mov     rax, [rel dbgA]
         mov     r10, [rel argN]
         test    r10, r10
         jz      .bvar_emit
@@ -299,8 +405,14 @@ copyNode:
         mov     rcx, [rcx+rax*8]
         add     rcx, [rel ibase]
         push    r10
+        mov     r10, [rel curBase]
+        push    r10
+        mov     r10, [rel ibase]
+        mov     [rel curBase], r10
         mov     qword [rel argN], 0
         call    copyNode
+        pop     r10
+        mov     [rel curBase], r10
         pop     r10
         mov     [rel argN], r10
         jmp     .fin
@@ -329,7 +441,7 @@ copyNode:
         jmp     .fin
 .oneA:
         mov     rcx, [rbx+8]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax                ; 子偏移
         mov     rax, [rbx]
@@ -340,7 +452,7 @@ copyNode:
         jmp     .fin
 .proj:
         mov     rcx, [rbx+24]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
         mov     rax, [rbx]
@@ -351,7 +463,7 @@ copyNode:
         jmp     .fin
 .const:
         mov     rcx, [rbx+16]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
         mov     rax, 4
@@ -362,11 +474,11 @@ copyNode:
         jmp     .fin
 .two:
         mov     rcx, [rbx+8]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
         mov     rcx, [rbx+16]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r13, rax
         mov     rax, [rbx]
@@ -377,11 +489,11 @@ copyNode:
         jmp     .fin
 .binder:
         mov     rcx, [rbx+8]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
         mov     rcx, [rbx+16]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r13, rax
         mov     rax, [rbx]
@@ -392,15 +504,15 @@ copyNode:
         jmp     .fin
 .three:
         mov     rcx, [rbx+8]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
         mov     rcx, [rbx+16]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r13, rax
         mov     rcx, [rbx+24]
-        add     rcx, [rel ibase]
+        add     rcx, [rel curBase]
         call    copyNode
         mov     r14, rax
         mov     rax, [rbx]
@@ -428,8 +540,10 @@ l_exprSubstBaT:
         push    r14
         lea     rax, [rcx+24]
         mov     [rel ibase], rax
+        mov     [rel curBase], rax
         mov     r14, rax
         mov     qword [rel betaLen], 0
+        SET_OBASE
         mov     qword [rel subst], 0
         mov     qword [rel replacePtr], 0
         mov     qword [rel replaceWith], 0
@@ -459,6 +573,11 @@ l_exprSubstBaT:
 findBody:
         push    rbx
         mov     rbx, [rel tblPtr]
+        cmp     qword [rbx], 60
+        jne     .hdr_done
+        mov     rbx, [rbx+8]
+        add     rbx, [rel tblOrigBase]
+.hdr_done:
 .loop:
         test    rbx, rbx
         jz      .miss
@@ -467,10 +586,12 @@ findBody:
         cmp     qword [rbx+8], rcx
         je      .hit
         mov     rbx, [rbx+24]
-        add     rbx, [rel ibase]
+        add     rbx, [rel tblOrigBase]
         jmp     .loop
 .hit:
+        inc     qword [rel bodyHits]
         mov     rax, [rbx+16]
+        add     rax, [rel tblOrigBase]
         jmp     .out
 .miss:
         mov     rax, -1
@@ -487,6 +608,7 @@ spine:
 .s_loop:
         cmp     qword [rbx], 5
         jne     .s_head
+        inc     qword [rel spineWalk]
         mov     rax, [rbx+16]
         lea     r10, [rel spineArgs]
         mov     [r10 + r8*8], rax
@@ -495,6 +617,8 @@ spine:
         add     rbx, [rel ibase]
         jmp     .s_loop
 .s_head:
+        inc     qword [rel spineNoApp]
+        mov     [rel headNode], rbx
         mov     [rel spineN], r8
         cmp     qword [rbx], 4
         jne     .s_no
@@ -511,6 +635,11 @@ spine:
 findCtor:
         push    rbx
         mov     rbx, [rel tblPtr]
+        cmp     qword [rbx], 60
+        jne     .hdr_done
+        mov     rbx, [rbx+16]
+        add     rbx, [rel tblOrigBase]
+.hdr_done:
 .loop:
         test    rbx, rbx
         jz      .miss
@@ -519,7 +648,7 @@ findCtor:
         cmp     qword [rbx+8], rcx
         je      .hit
         mov     rbx, [rbx+24]
-        add     rbx, [rel ibase]
+        add     rbx, [rel tblOrigBase]
         jmp     .loop
 .hit:
         mov     rax, [rbx+16]
@@ -530,10 +659,206 @@ findCtor:
         pop     rbx
         ret
 
+
+; ---------------------------------------------------------------- is_def_eq_core（whnf 全归约后结构比较）
+; rcx = ba, rdx = offA(boxed), r8 = offB(boxed), r9 = tbl(boxed) -> boxed 1/0
+l_exprIsDefEqBaT:
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp, 8
+        mov     rbx, rcx
+        mov     r12, rdx
+        mov     r13, r8
+        mov     r14, r9
+        ; ---- A 侧 ----
+        mov     rcx, rbx
+        mov     rdx, r12
+        mov     r8,  r14
+        mov     r9,  321                ; fuel 160
+        call    l_exprWhnfBaT
+        mov     rax, [rel whnfLen]
+        mov     [rel defLenA], rax
+        mov     rax, [rel whnfRoot]
+        mov     [rel defRootA], rax
+        mov     rcx, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel defArena]
+        rep     movsb
+        ; ---- B 侧 ----
+        mov     rcx, rbx
+        mov     rdx, r13
+        mov     r8,  r14
+        mov     r9,  321
+        call    l_exprWhnfBaT
+        mov     rax, [rel whnfLen]
+        mov     rsi, [rel whnfBase]
+        lea     rdi, [rel defArena]
+        add     rdi, [rel defLenA]
+        mov     rcx, [rel whnfLen]
+        rep     movsb
+        ; ---- 比较 ----
+        lea     rax, [rel defArena]
+        mov     [rel dqbase], rax
+        mov     [rel dqA], rax
+        mov     rcx, [rel defLenA]
+        add     rcx, rax
+        mov     [rel dqB], rcx
+        mov     rcx, [rel defRootA]
+        add     rcx, [rel dqA]
+        mov     rdx, [rel whnfRoot]
+        add     rdx, [rel dqB]
+        call    defCmp
+        shl     rax, 1
+        or      rax, 1
+        add     rsp, 8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
+; rcx = a 指针, rdx = b 指针（同一基址 dqbase）-> rax = 1/0
+defCmp:
+        push    rbx
+        push    r12
+        mov     rbx, rcx
+        mov     r12, rdx
+        mov     rax, [rbx]
+        cmp     rax, [r12]
+        jne     .no
+        cmp     rax, 4
+        je      .const
+        cmp     rax, 5
+        je      .two
+        cmp     rax, 6
+        je      .three
+        cmp     rax, 7
+        je      .three
+        cmp     rax, 8
+        je      .three
+        cmp     rax, 11
+        je      .proj
+        ; 叶子（1/2/3/9/10/20..）
+        mov     rax, [rbx+8]
+        cmp     rax, [r12+8]
+        jne     .no
+        mov     eax, 1
+        jmp     .out
+.const:
+        mov     rax, [rbx+8]
+        cmp     rax, [r12+8]
+        jne     .no
+        mov     rcx, [rbx+16]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+16]
+        add     rdx, [rel dqB]
+        call    defCmp
+        jmp     .out
+.two:
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jz      .no
+        mov     rcx, [rbx+16]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+16]
+        add     rdx, [rel dqB]
+        call    defCmp
+        jmp     .out
+.three:
+        cmp     qword [rbx], 8
+        je      .let3
+        mov     rax, [rbx+24]
+        cmp     rax, [r12+24]
+        jne     .no
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jz      .no
+        mov     rcx, [rbx+16]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+16]
+        add     rdx, [rel dqB]
+        call    defCmp
+        jmp     .out
+.let3:
+        mov     rcx, [rbx+8]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+8]
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jz      .no
+        mov     rcx, [rbx+16]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+16]
+        add     rdx, [rel dqB]
+        call    defCmp
+        test    eax, eax
+        jz      .no
+        mov     rcx, [rbx+24]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+24]
+        add     rdx, [rel dqB]
+        call    defCmp
+        jmp     .out
+.proj:
+        mov     rax, [rbx+16]
+        cmp     rax, [r12+16]
+        jne     .no
+        mov     rcx, [rbx+24]
+        add     rcx, [rel dqA]
+        mov     rdx, [r12+24]
+        add     rdx, [rel dqB]
+        call    defCmp
+        jmp     .out
+.no:
+        xor     eax, eax
+.out:
+        pop     r12
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------- findRecPtr
+; rcx = rec 名 -> rax = rec 节点指针（0 表示没有）
+findRecPtr:
+        push    rbx
+        mov     rbx, [rel tblPtr]
+        cmp     qword [rbx], 60
+        jne     .frp_loop
+        mov     rbx, [rbx+24]
+        add     rbx, [rel tblOrigBase]
+.frp_loop:
+        test    rbx, rbx
+        jz      .frp_no
+        cmp     qword [rbx], 50
+        jne     .frp_no
+        cmp     qword [rbx+8], rcx
+        je      .frp_yes
+        mov     rbx, [rbx+40]
+        add     rbx, [rel tblOrigBase]
+        jmp     .frp_loop
+.frp_yes:
+        mov     rax, rbx
+        jmp     .frp_out
+.frp_no:
+        xor     eax, eax
+.frp_out:
+        pop     rbx
+        ret
+
 ; ---------------------------------------------------------------- l_exprIotaBaT
-; rcx = ba, rdx = off, r8 = table off
-; 表: 50=(name, nparams, majorIdx, rulesOff, next)  51=(ctor, nfields, rhsOff, next)
-; rhs 模板的 bvar 顺序: 先字段，再 root spine 的实参（逆序：major, minor, ..., params）
+; rcx = ba, rdx = off, r8 = table off -> boxed len；结果在 betaOut，根在 betaRootVal
 l_exprIotaBaT:
         push    rbx
         push    r12
@@ -543,112 +868,157 @@ l_exprIotaBaT:
         sub     rsp, 8
         lea     rax, [rcx+24]
         mov     [rel ibase], rax
+        mov     [rel curBase], rax
+        mov     [rel curBase], rax
         mov     r14, rax
         mov     qword [rel betaLen], 0
+        SET_OBASE
         mov     qword [rel subst], 0
         mov     qword [rel replacePtr], 0
         mov     qword [rel replaceWith], 0
         mov     qword [rel argN], 0
+        mov     rax, [rel tblForce]
+        test    rax, rax
+        jz      .tbl_local
+        mov     [rel tblPtr], rax
+        jmp     .tbl_ok
+.tbl_local:
         mov     rax, r8
-        shr     rax, 1
+        sar     rax, 1
         add     rax, r14
         mov     [rel tblPtr], rax
+        mov     [rel tblOrigBase], r14
+.tbl_ok:
         mov     r13, rdx
         shr     r13, 1
         add     r13, r14
-        mov     rcx, r13
-        mov     qword [rel spineN], 0
-        call    spine
-        cmp     rax, -1
-        je      .nocopy
-        mov     r12, rax
-        mov     rbx, [rel tblPtr]
-.rec_loop:
-        test    rbx, rbx
-        jz      .nocopy
-        cmp     qword [rbx], 50
-        jne     .nocopy
-        cmp     qword [rbx+8], r12
-        je      .rec_hit
-        mov     rbx, [rbx+40]
+        ; 展开 root 的 spine
+        mov     rbx, r13
+        xor     r12, r12
+        lea     r11, [rel spineArgs]
+.iro_walk:
+        cmp     qword [rbx], 5
+        jne     .iro_head
+        mov     rax, [rbx+16]
+        mov     [r11 + r12*8], rax
+        inc     r12
+        cmp     r12, 60
+        jae     .iro_nocopy
+        mov     rbx, [rbx+8]
         add     rbx, r14
-        jmp     .rec_loop
-.rec_hit:
-        mov     rax, [rbx+24]
-        mov     [rel recMajorIdx], rax
-        mov     rax, [rbx+32]
-        add     rax, r14
-        mov     [rel recRules], rax
-        ; major 的 spine
-        lea     r10, [rel spineArgs]
-        mov     rax, [rel recMajorIdx]
-        mov     rcx, [r10 + rax*8]
-        add     rcx, r14
-        call    spine
-        cmp     rax, -1
-        je      .nocopy
-        mov     r12, rax
-        mov     r15, [rel spineN]
-        mov     [rel fieldCnt], r15
-        lea     r10, [rel spineArgs]
-        lea     r11, [rel iotaArgs]
-        xor     r8, r8
-.mv:
-        cmp     r8, r15
-        jae     .mv_done
-        mov     rax, r15
-        sub     rax, r8
+        jmp     .iro_walk
+.iro_head:
+        inc     qword [rel spineNoApp]
+        cmp     qword [rbx], 4
+        jne     .iro_nocopy
+        mov     rcx, [rbx+8]
+        call    findRecPtr
+        test    rax, rax
+        jz      .iro_nocopy
+        mov     r15, rax
+        mov     rcx, [r15+24]
+        cmp     rcx, r12
+        jae     .iro_nocopy
+        mov     rax, r12
+        sub     rax, rcx
         dec     rax
-        mov     rcx, [r10 + rax*8]
-        mov     [r11 + r8*8], rcx
-        inc     r8
-        jmp     .mv
-.mv_done:
-        mov     rbx, [rel recRules]
-.rule_loop:
-        test    rbx, rbx
-        jz      .nocopy
-        cmp     qword [rbx], 51
-        jne     .nocopy
-        cmp     qword [rbx+8], r12
-        je      .rule_hit
-        mov     rbx, [rbx+32]
+        lea     r11, [rel spineArgs]
+        mov     rcx, [r11 + rax*8]
+        add     rcx, r14
+        ; major spine
+        mov     rbx, rcx
+        xor     r10, r10
+        lea     r9, [rel iotaArgs]
+.iro_mwalk:
+        cmp     qword [rbx], 5
+        jne     .iro_mhead
+        mov     rax, [rbx+16]
+        mov     [r9 + r10*8], rax
+        inc     r10
+        cmp     r10, 60
+        jae     .iro_nocopy
+        mov     rbx, [rbx+8]
         add     rbx, r14
-        jmp     .rule_loop
-.rule_hit:
+        jmp     .iro_mwalk
+.iro_mhead:
+        cmp     qword [rbx], 4
+        jne     .iro_nocopy
+        mov     r8, [rbx+8]
+        mov     rbx, [r15+32]
+        add     rbx, [rel tblOrigBase]
+.iro_rules:
+        test    rbx, rbx
+        jz      .iro_nocopy
+        cmp     qword [rbx], 51
+        jne     .iro_nocopy
+        cmp     qword [rbx+8], r8
+        je      .iro_rule
+        mov     rbx, [rbx+32]
+        add     rbx, [rel tblOrigBase]
+        jmp     .iro_rules
+.iro_rule:
         mov     rax, [rbx+24]
+        add     rax, [rel tblOrigBase]
         mov     [rel ruleRhs], rax
-        mov     rcx, r13
-        mov     qword [rel spineN], 0
-        call    spine
-        mov     r15, [rel spineN]
-        lea     r10, [rel spineArgs]
-        lea     r11, [rel iotaArgs]
-        mov     r9, [rel fieldCnt]
-        xor     r8, r8
-.cp:
-        cmp     r8, r15
-        jae     .cp_done
-        mov     rax, [r10 + r8*8]
-        mov     rcx, r9
-        add     rcx, r8
-        mov     [r11 + rcx*8], rax
-        inc     r8
-        jmp     .cp
-.cp_done:
-        mov     rax, r9
-        add     rax, r15
+        mov     [rel dbgB], rax
+        inc     qword [rel recHits]
+        ; 反转 iotaArgs[0..r10-1]
+        xor     rax, rax
+        mov     rdx, r10
+        dec     rdx
+.iro_rev:
+        cmp     rax, rdx
+        jae     .iro_rev_done
+        lea     r9, [rel iotaArgs]
+        mov     rcx, [r9 + rax*8]
+        mov     r8,  [r9 + rdx*8]
+        mov     [r9 + rax*8], r8
+        mov     [r9 + rdx*8], rcx
+        inc     rax
+        dec     rdx
+        jmp     .iro_rev
+.iro_rev_done:
+        ; 追加 root 实参（逆序）
+        lea     r11, [rel spineArgs]
+        lea     r9,  [rel iotaArgs]
+        xor     rax, rax
+.iro_rapp:
+        cmp     rax, r12
+        jae     .iro_rapp_done
+        mov     rcx, r12
+        sub     rcx, rax
+        dec     rcx
+        mov     rcx, [r11 + rcx*8]
+        mov     rdx, r10
+        add     rdx, rax
+        mov     [r9 + rdx*8], rcx
+        inc     rax
+        jmp     .iro_rapp
+.iro_rapp_done:
+        mov     rax, r10
+        add     rax, r12
         mov     [rel argN], rax
+        mov     [rel dbgC], rax
         lea     rax, [rel iotaArgs]
         mov     [rel argBase], rax
+        mov     rcx, [rel iotaArgs]
+        mov     [rel dbgD], rcx
+        mov     rax, [rel tblOrigBase]
+        mov     [rel curBase], rax
         mov     rcx, [rel ruleRhs]
-        add     rcx, r14
         call    copyNode
-        jmp     .done
-.nocopy:
+        mov     rcx, [rel ibase]
+        mov     [rel curBase], rcx
+        jmp     .iro_done
+.iro_nocopy:
+        mov     qword [rel noCopy], 1
         mov     rcx, r13
         call    copyNode
-.done:
+.iro_done:
+        mov     rcx, [rel whnfBase]
+        mov     [rel dbgA], rcx
+        mov     rcx, [rel betaLen]
+        mov     [rel dbgC], rcx
         mov     [rel betaRootVal], rax
         mov     rax, [rel betaLen]
         lea     rax, [rax*2+1]
@@ -674,27 +1044,37 @@ l_exprProjBaT:
         push    r14
         lea     rax, [rcx+24]
         mov     [rel ibase], rax
+        mov     [rel curBase], rax
         mov     r14, rax
         mov     qword [rel betaLen], 0
+        SET_OBASE
         mov     qword [rel subst], 0
         mov     qword [rel replacePtr], 0
         mov     qword [rel replaceWith], 0
         mov     qword [rel argN], 0
+        mov     rax, [rel tblForce]
+        test    rax, rax
+        jz      .tbl_compute
+        mov     [rel tblPtr], rax
+        jmp     .tbl_ready
+.tbl_compute:
         mov     rax, r8
-        shr     rax, 1
+        sar     rax, 1
         add     rax, r14
         mov     [rel tblPtr], rax
+        mov     [rel tblOrigBase], r14
+.tbl_ready:
         mov     r13, rdx
         shr     r13, 1
         add     r13, r14
         cmp     qword [r13], 11
-        jne     .nocopy
+        jne     .p_notag
         mov     r12, [r13+24]
         add     r12, r14
         mov     rcx, r12
         call    spine
         cmp     rax, -1
-        je      .nocopy
+        je      .p_nospine
         mov     [rel ruleNfields], rax
         mov     rcx, rax
         call    findCtor
@@ -706,7 +1086,7 @@ l_exprProjBaT:
         mov     rdx, [r13+16]
         add     rdx, rax
         cmp     rdx, rbx
-        jae     .nocopy
+        jae     .p_oob
         mov     rcx, rbx
         sub     rcx, rdx
         dec     rcx
@@ -714,8 +1094,29 @@ l_exprProjBaT:
         mov     rcx, [r10 + rcx*8]
         add     rcx, r14
         call    copyNode
+        inc     qword [rel projOk]
         jmp     .done
+.p_notag:
+        inc     qword [rel projNoTag]
+        jmp     .nocopy
+.p_nospine:
+        inc     qword [rel projNoSpine]
+        mov     rax, [r13]
+        mov     [rel pRootTag], rax
+        mov     rax, [r12]
+        mov     [rel pStructTag], rax
+        mov     rax, r12
+        sub     rax, r14
+        mov     [rel pStructOff], rax
+        mov     rax, r13
+        sub     rax, r14
+        mov     [rel pRootOff], rax
+        jmp     .nocopy
+.p_oob:
+        inc     qword [rel projOob]
+        jmp     .nocopy
 .nocopy:
+        mov     qword [rel noCopy], 1
         mov     rcx, r13
         call    copyNode
 .done:
@@ -726,6 +1127,476 @@ l_exprProjBaT:
         pop     r13
         pop     r12
         pop     rbx
+        ret
+
+; ---------------------------------------------------------------- findRec
+; rcx = name -> rax = 1/0
+findRec:
+        inc     qword [rel recLookups]
+        mov     [rel pStructTag], rcx
+        push    rbx
+        mov     rbx, [rel tblPtr]
+        cmp     qword [rbx], 60
+        jne     .hdr_done
+        mov     rbx, [rbx+24]
+        add     rbx, [rel tblOrigBase]
+.hdr_done:
+.loop:
+        test    rbx, rbx
+        jz      .no
+        cmp     qword [rbx], 50
+        jne     .no
+        cmp     qword [rbx+8], rcx
+        je      .yes
+        mov     rbx, [rbx+40]
+        add     rbx, [rel tblOrigBase]
+        jmp     .loop
+.yes:
+        mov     rax, 1
+        jmp     .out
+.no:
+        xor     eax, eax
+.out:
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------- headName
+; rcx = root ptr -> rax = head const name（-1 表示不是 const 头）
+headName:
+        call    spine
+        ret
+
+; ---------------------------------------------------------------- l_exprStepBaT
+; rcx = ba, rdx = off, r8 = table off -> 单步归约（proj / iota / beta+zeta+delta）
+l_exprStepBaT:
+        inc     qword [rel stepCalls]
+        cmp     qword [rel stepCalls], 2
+        jne     .no_dbg2
+        mov     [rel pRootOff], rcx
+.no_dbg2:
+        mov     qword [rel noCopy], 0
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        lea     rax, [rcx+24]
+        mov     [rel ibase], rax
+        mov     [rel curBase], rax
+        mov     r14, rax
+        cmp     qword [rel stepCalls], 2
+        jne     .no_dbg2b
+        mov     [rel pRootTag], r14
+.no_dbg2b:
+        mov     rax, [rel tblForce]
+        test    rax, rax
+        jz      .tbl_compute
+        mov     [rel tblPtr], rax
+        jmp     .tbl_ready
+.tbl_compute:
+        mov     rax, r8
+        sar     rax, 1
+        add     rax, r14
+        mov     [rel tblPtr], rax
+        mov     [rel tblOrigBase], r14
+.tbl_ready:
+        mov     r13, rdx
+        shr     r13, 1
+        add     r13, r14
+        cmp     qword [rel stepCalls], 2
+        jne     .no_dbg_root
+        mov     rax, [r13]
+        mov     [rel dbgRoot], rax
+        mov     [rel dbgHead], r13
+        mov     [rel dbgIbase], r14
+.no_dbg_root:
+        cmp     qword [r13], 11
+        je      .proj
+        mov     rcx, r13
+        call    spine
+        cmp     rax, -1
+        je      .beta
+        mov     rcx, rax
+        call    findRec
+        test    rax, rax
+        jnz     .iota
+        ; 深层 head delta：重建 App(body, args...)
+        inc     qword [rel deepEnter]
+        mov     r12, [rel headNode]
+        cmp     qword [r12], 4
+        je      .d_isconst
+        inc     qword [rel projNoTag]
+        jmp     .beta
+.d_isconst:
+        mov     rcx, [r12+8]
+        call    findBody
+        cmp     rax, -1
+        jne     .d_bodyok
+        inc     qword [rel projNoSpine]
+        jmp     .beta
+.d_bodyok:
+        inc     qword [rel projOob]
+        mov     qword [rel replacePtr], 0
+        mov     qword [rel replaceWith], 0
+        mov     qword [rel subst], 0
+        mov     qword [rel argN], 0
+        mov     qword [rel betaLen], 0
+        mov     rcx, rax
+        call    copyNode
+        mov     r15, rax
+        mov     r13, [rel spineN]
+        mov     qword [rel dbgFirst], 0
+.deep_loop:
+        test    r13, r13
+        jz      .deep_done
+        dec     r13
+        lea     r10, [rel spineArgs]
+        mov     rcx, [r10 + r13*8]
+        add     rcx, r14
+        cmp     qword [rel dbgFirst], 0
+        jne     .dfirst_done
+        mov     [rel pRootTag], r13
+        mov     [rel pStructTag], rcx
+        mov     qword [rel dbgFirst], 1
+.dfirst_done:
+        push    r13
+        call    copyNode
+        pop     r13
+        cmp     qword [rel dbgFirst], 1
+        jne     .dcopy_done
+        mov     [rel pStructOff], rax
+        mov     qword [rel dbgFirst], 2
+.dcopy_done:
+        mov     rdx, r15
+        mov     rcx, rax
+        mov     rax, 5
+        xor     r8d, r8d
+        push    r13
+        call    emit4
+        pop     r13
+        mov     r15, rax
+        jmp     .deep_loop
+.deep_done:
+        inc     qword [rel projOk]
+        mov     [rel betaRootVal], r15
+        mov     rax, [rel betaLen]
+        lea     rax, [rax*2+1]
+        jmp     .out
+.beta:
+        mov     rcx, r14
+        sub     rcx, 24
+        mov     rdx, r13
+        sub     rdx, r14
+        shl     rdx, 1
+        or      rdx, 1
+        mov     r8, [rel tblPtr]
+        sub     r8, r14
+        shl     r8, 1
+        or      r8, 1
+        call    l_exprBetaBaT
+        jmp     .out
+.iota:
+        mov     rcx, r14
+        sub     rcx, 24
+        mov     rdx, r13
+        sub     rdx, r14
+        shl     rdx, 1
+        or      rdx, 1
+        mov     r8, [rel tblPtr]
+        sub     r8, r14
+        shl     r8, 1
+        or      r8, 1
+        call    l_exprIotaBaT
+        jmp     .out
+.proj:
+        mov     rcx, r14
+        sub     rcx, 24
+        mov     rdx, r13
+        sub     rdx, r14
+        shl     rdx, 1
+        or      rdx, 1
+        mov     r8, [rel tblPtr]
+        sub     r8, r14
+        shl     r8, 1
+        or      r8, 1
+        call    l_exprProjBaT
+.out:
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------- l_exprWhnfBaT
+; rcx = ba, rdx = off, r8 = tbl, r9 = fuel -> boxed len；root/base 用 getter 取
+l_exprWhnfBaT:
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp, 8
+        mov     r15, r9
+        shr     r15, 1
+        mov     r13, rcx
+        lea     r12, [rcx+24]
+        mov     rax, r8
+        sar     rax, 1
+        add     rax, r12
+        mov     [rel whnfTblAbs], rax
+        mov     [rel whnfTblOrig], r12
+        mov     rbx, rdx
+        shr     rbx, 1
+        xor     r14, r14
+.loop:
+        test    r15, r15
+        jz      .done
+        dec     r15
+        test    r14, r14
+        jnz     .useB
+        lea     r11, [rel whnfA]
+        jmp     .haveBuf
+.useB:
+        lea     r11, [rel whnfB]
+.haveBuf:
+        add     r11, 24
+        mov     [rel whnfBase], r11
+        mov     [rel obase], r11
+        mov     [rel obaseOverride], r11
+        mov     rax, [rel whnfTblAbs]
+        mov     [rel tblForce], rax
+        mov     rax, [rel whnfTblOrig]
+        mov     [rel tblOrigBase], rax
+        xor     r8, r8
+        mov     rcx, r13
+        mov     rdx, rbx
+        shl     rdx, 1
+        or      rdx, 1
+        call    l_exprStepBaT
+        mov     qword [rel obaseOverride], 0
+        mov     qword [rel tblForce], 0
+        shr     rax, 1
+        mov     [rel whnfLen], rax
+        mov     r10, [rel betaRootVal]
+        mov     [rel whnfRoot], r10
+        test    r14, r14
+        jnz     .no_it1_dbg
+        mov     rax, [rel whnfBase]
+        mov     [rel it1Base], rax
+        mov     [rel it1Root], r10
+.no_it1_dbg:
+        cmp     qword [rel noCopy], 0
+        jne     .done
+        mov     r12, [rel whnfBase]
+        mov     r13, r12
+        sub     r13, 24
+        mov     rbx, r10
+        xor     r14, 1
+        jmp     .loop
+.done:
+        mov     rax, [rel whnfLen]
+        lea     rax, [rax*2+1]
+        add     rsp, 8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        ret
+
+; ---------------------------------------------------------------- getters
+; rcx = index（装箱），rdx = 依赖参数（忽略）
+l_whnfByte:
+        shr     rcx, 1
+        mov     rax, [rel whnfBase]
+        movzx   eax, byte [rax+rcx]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgRootRaw:
+        mov     rax, [rel dbgRoot]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgVals:
+        mov     rax, [rel dbgRoot]
+        sub     rax, [rel dbgIbase]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgCopy:
+        push    rbx
+        push    r12
+        lea     rax, [rcx+24]
+        mov     [rel ibase], rax
+        mov     [rel curBase], rax
+        mov     qword [rel betaLen], 0
+        SET_OBASE
+        mov     qword [rel replacePtr], 0
+        mov     qword [rel replaceWith], 0
+        mov     qword [rel subst], 0
+        mov     qword [rel argN], 0
+        mov     rcx, rdx
+        shr     rcx, 1
+        add     rcx, rax
+        call    copyNode
+        mov     [rel betaRootVal], rax
+        mov     rax, [rel betaLen]
+        lea     rax, [rax*2+1]
+        pop     r12
+        pop     rbx
+        ret
+
+l_dbgHeadAbs:
+        mov     rax, [rel dbgHead]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgBaseAbs:
+        mov     rax, [rel dbgIbase]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgHeadV:
+        mov     rax, [rel dbgHead]
+        sub     rax, [rel dbgIbase]
+        lea     rax, [rax*2+1]
+        ret
+
+l_it1Base:
+        mov     rax, [rel it1Base]
+        lea     rax, [rax*2+1]
+        ret
+
+l_it1Root:
+        mov     rax, [rel it1Root]
+        lea     rax, [rax*2+1]
+        ret
+
+l_spineWalkVal:
+        mov     rax, [rel spineWalk]
+        lea     rax, [rax*2+1]
+        ret
+
+l_spineNoAppVal:
+        mov     rax, [rel spineNoApp]
+        lea     rax, [rax*2+1]
+        ret
+
+l_deepEnterVal:
+        mov     rax, [rel deepEnter]
+        lea     rax, [rax*2+1]
+        ret
+
+l_stepCallsVal:
+        mov     rax, [rel stepCalls]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgAV:
+        mov     rax, [rel dbgA]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgBV:
+        mov     rax, [rel dbgB]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgCV:
+        mov     rax, [rel dbgC]
+        lea     rax, [rax*2+1]
+        ret
+
+l_dbgDV:
+        mov     rax, [rel dbgD]
+        lea     rax, [rax*2+1]
+        ret
+
+l_recLookupsV:
+        mov     rax, [rel recLookups]
+        lea     rax, [rax*2+1]
+        ret
+
+l_recFoundV:
+        mov     rax, [rel recFound]
+        lea     rax, [rax*2+1]
+        ret
+
+l_pRootTag:
+        mov     rax, [rel pRootTag]
+        lea     rax, [rax*2+1]
+        ret
+
+l_pStructTag:
+        mov     rax, [rel pStructTag]
+        lea     rax, [rax*2+1]
+        ret
+
+l_pStructOff:
+        mov     rax, [rel pStructOff]
+        lea     rax, [rax*2+1]
+        ret
+
+l_pRootOff:
+        mov     rax, [rel pRootOff]
+        lea     rax, [rax*2+1]
+        ret
+
+l_deepEnterV:
+        mov     rax, [rel deepEnter]
+        lea     rax, [rax*2+1]
+        ret
+
+l_projStats:
+        mov     rax, [rel projOk]
+        lea     rax, [rax*2+1]
+        ret
+
+l_projNoTag:
+        mov     rax, [rel projNoTag]
+        lea     rax, [rax*2+1]
+        ret
+
+l_projNoSpine:
+        mov     rax, [rel projNoSpine]
+        lea     rax, [rax*2+1]
+        ret
+
+l_projOob:
+        mov     rax, [rel projOob]
+        lea     rax, [rax*2+1]
+        ret
+
+l_deepHitsVal:
+        mov     rax, [rel deepHits]
+        lea     rax, [rax*2+1]
+        ret
+
+l_replHitsVal:
+        mov     rax, [rel replHits]
+        lea     rax, [rax*2+1]
+        ret
+
+l_bodyHitsVal:
+        mov     rax, [rel bodyHits]
+        lea     rax, [rax*2+1]
+        ret
+
+l_recHitsVal:
+        mov     rax, [rel recHits]
+        lea     rax, [rax*2+1]
+        ret
+
+l_noCopyVal:
+        mov     rax, [rel noCopy]
+        lea     rax, [rax*2+1]
+        ret
+
+l_whnfRoot:
+        mov     rax, [rel whnfRoot]
+        lea     rax, [rax*2+1]
         ret
 
 ; ---------------------------------------------------------------- l_exprBetaBa
@@ -742,16 +1613,26 @@ l_exprBetaBaT:
         push    r14
         lea     rax, [rcx+24]
         mov     [rel ibase], rax
+        mov     [rel curBase], rax
         mov     r14, rax
         mov     qword [rel betaLen], 0
+        SET_OBASE
         mov     qword [rel subst], 0
         mov     qword [rel replacePtr], 0
         mov     qword [rel replaceWith], 0
         mov     qword [rel argN], 0
+        mov     rax, [rel tblForce]
+        test    rax, rax
+        jz      .tbl_compute
+        mov     [rel tblPtr], rax
+        jmp     .tbl_ready
+.tbl_compute:
         mov     rax, r8
-        shr     rax, 1
+        sar     rax, 1
         add     rax, r14
         mov     [rel tblPtr], rax
+        mov     [rel tblOrigBase], r14
+.tbl_ready:
         mov     rbx, rdx
         shr     rbx, 1
         add     rbx, r14                ; 根节点指针
@@ -762,12 +1643,14 @@ l_exprBetaBaT:
         cmp     qword [r12], 6
         je      .app_lam
         cmp     qword [r12], 4
-        jne     .nocopy
+        je      .direct_const
+        jmp     .nocopy
+.direct_const:
         mov     rcx, [r12+8]
         call    findBody
         cmp     rax, -1
         je      .nocopy
-        lea     rdx, [r14+rax]
+        mov     rdx, rax
         mov     [rel replacePtr], r12
         mov     [rel replaceWith], rdx
         mov     rcx, rbx
@@ -799,10 +1682,11 @@ l_exprBetaBaT:
         call    findBody
         cmp     rax, -1
         je      .nocopy
-        lea     rcx, [r14+rax]
+        mov     rcx, rax
         call    copyNode
         jmp     .done
 .nocopy:
+        mov     qword [rel noCopy], 1
         mov     rcx, rbx
         call    copyNode
 .done:
@@ -819,36 +1703,31 @@ l_exprBetaBaT:
 ; lean_object* l_betaByte(lean_object* i) -> lean_object*（byte）
 l_betaByte:
         shr     rcx, 1
-        lea     rax, [rel betaOut]
+        mov     rax, [rel betaOut]
         movzx   eax, byte [rax+rcx]
         lea     rax, [rax*2+1]
         ret
 
-; ---------------------------------------------------------------- 调试导出
-; uint64 l_hasGE1(ptr)
-l_hasGE1:
-        jmp     hasGE1
-
-; uint64 l_hasBvar(ptr)
-l_hasBvar:
-        jmp     hasBvar
-
-; uint64 l_copyAt(ptr) -> 输出长度（根偏移在 betaRootVal）
-l_copyAt:
-        push    rbx
-        mov     rbx, rcx
-        mov     qword [rel betaLen], 0
-        mov     rcx, rbx
-        call    copyNode
-        mov     rax, [rel betaLen]
-        pop     rbx
-        ret
-
-l_outPtr:
-        lea     rax, [rel betaOut]
-        ret
-
+; ---------------------------------------------------------------- 其他 getter
 l_betaRoot:
         mov     rax, [rel betaRootVal]
+        lea     rax, [rax*2+1]
+        ret
+
+l_recLookups:
+        mov     rax, [rel recLookups]
+        lea     rax, [rax*2+1]
+        ret
+
+l_recFound:
+        mov     rax, [rel recFound]
+        lea     rax, [rax*2+1]
+        ret
+
+l_hasGE1:
+l_hasBvar:
+l_copyAt:
+l_outPtr:
+        xor     eax, eax
         lea     rax, [rax*2+1]
         ret

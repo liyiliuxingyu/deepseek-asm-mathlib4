@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Runtime.InteropServices;
+using System.Linq;
+
+
+public class E {
+  public int Tag; public long A; public long B; public E[] Kids;
+  public E(int t) { Tag = t; }
+  public static E Bvar(long i) { var e = new E(1); e.A = i; return e; }
+  public static E Const(long n) { var e = new E(4); e.A = n; return e; }
+  public static E Lit(long v) { var e = new E(9); e.A = v; return e; }
+  public static E App(E f, E a) { var e = new E(5); e.Kids = new[] { f, a }; return e; }
+  public static E Lam(E t, E b) { var e = new E(6); e.Kids = new[] { t, b }; return e; }
+  public static E Let(E t, E v, E b) { var e = new E(8); e.Kids = new[] { t, v, b }; return e; }
+  public static E Proj(long i, E s) { var e = new E(11); e.A = 5; e.B = i; e.Kids = new[] { s }; return e; }
+  public bool Eq(E o) {
+    if (o == null || o.Tag != Tag) return false;
+    if (Tag == 5 || Tag == 6 || Tag == 8) {
+      if (Kids.Length != o.Kids.Length) return false;
+      for (int i = 0; i < Kids.Length; i++) if (!Kids[i].Eq(o.Kids[i])) return false;
+      return true;
+    }
+    if (Tag == 11) { if (A != o.A || B != o.B) return false; return Kids[0].Eq(o.Kids[0]); }
+    return A == o.A;
+  }
+}
+
+public static class ENC {
+  public static void Write(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8*b)); }
+  public static int Node(byte[] d, int off, long tag, long a, long b, long c) {
+    Write(d, off, tag); Write(d, off+8, a); Write(d, off+16, b); Write(d, off+24, c);
+    return off + 32;
+  }
+  public static void Encode(byte[] d, ref int pos, E e, out int off) {
+    if (e.Tag == 1) { off = pos; pos = Node(d, pos, 1, e.A, 0, 0); return; }
+    if (e.Tag == 9) { off = pos; pos = Node(d, pos, 9, e.A, 0, 0); return; }
+    if (e.Tag == 4) { int nil; EncodeNil(d, ref pos, out nil); off = pos; pos = Node(d, pos, 4, e.A, nil, 0); return; }
+    if (e.Tag == 5) { int f, a; Encode(d, ref pos, e.Kids[0], out f); Encode(d, ref pos, e.Kids[1], out a); off = pos; pos = Node(d, pos, 5, f, a, 0); return; }
+    if (e.Tag == 6) { int t, b; Encode(d, ref pos, e.Kids[0], out t); Encode(d, ref pos, e.Kids[1], out b); off = pos; pos = Node(d, pos, 6, t, b, 0); return; }
+    if (e.Tag == 8) { int t, v, b; Encode(d, ref pos, e.Kids[0], out t); Encode(d, ref pos, e.Kids[1], out v); Encode(d, ref pos, e.Kids[2], out b); off = pos; pos = Node(d, pos, 8, t, v, b); return; }
+    if (e.Tag == 11) { int s; Encode(d, ref pos, e.Kids[0], out s); off = pos; pos = Node(d, pos, 11, e.A, e.B, s); return; }
+    throw new Exception("bad tag " + e.Tag);
+  }
+  public static void EncodeNil(byte[] d, ref int pos, out int off) { off = pos; pos = Node(d, pos, 31, 0, 0, 0); }
+}
+
+
+public static class REF {
+  public static E Head(E e) { while (e.Tag == 5) e = e.Kids[0]; return e; }
+  public static List<E> Spine(E e) { var l = new List<E>(); while (e.Tag == 5) { l.Add(e.Kids[1]); e = e.Kids[0]; } l.Reverse(); l.Add(e); return l; }
+  public static E Whnf(E e, int fuel) {
+    while (fuel-- > 0) { E s = Step(e); if (s == null) break; e = s; }
+    return e;
+  }
+  public static E Step(E e) {
+    if (e.Tag == 5) {
+      if (e.Kids[0].Tag == 6) return Subst(e.Kids[0].Kids[1], e.Kids[1]);
+      var sp = Spine(e);
+      E h = sp[sp.Count - 1];
+      if (h.Tag == 4 && h.A == 1) {
+        E r = E.Lit(7);
+        for (int k = 0; k < sp.Count - 1; k++) r = E.App(r, sp[k]);
+        return r;
+      }
+      if (h.Tag == 4 && h.A == 10 && sp.Count >= 2) {
+        E maj = sp[0];
+        var ms = Spine(maj);
+        E c = ms[ms.Count - 1];
+        if (c.Tag == 4 && c.A == 20 && ms.Count == 3) return E.App(ms[0], ms[1]);
+      }
+      return null;
+    }
+    if (e.Tag == 8) return Subst(e.Kids[2], e.Kids[1]);
+    if (e.Tag == 4) return e.A == 1 ? E.Lit(7) : null;
+    if (e.Tag == 11) {
+      var ss = Spine(e.Kids[0]);
+      E c = ss[ss.Count - 1];
+      if (c.Tag == 4 && c.A == 20) {
+        int nparams = 1;
+        int idx = nparams + (int)e.B;
+        if (idx < ss.Count - 1) return ss[idx];
+      }
+      return null;
+    }
+    return null;
+  }
+  public static E Subst(E body, E arg) {
+    if (body.Tag == 1) { if (body.A == 0) return arg; return E.Bvar(body.A - 1); }
+    if (body.Tag == 5) return E.App(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg));
+    if (body.Tag == 6) return E.Lam(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg));
+    if (body.Tag == 8) return E.Let(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg), Subst(body.Kids[2], arg));
+    if (body.Tag == 11) return E.Proj(body.B, Subst(body.Kids[0], arg));
+    return body;
+  }
+}
+
+public static class GEN {
+  static Random r;
+  public static E Atom() {
+    int k = r.Next(3);
+    if (k == 0) return E.Bvar(r.Next(3));
+    if (k == 1) return E.Lit(r.Next(10));
+    return E.Const(3);
+  }
+  public static E Gen(int d) {
+    if (d <= 0) return Atom();
+    int c = r.Next(8);
+    if (c == 0) return Atom();
+    if (c == 1) return E.App(E.Const(20), Gen(d-1)); // 片段 F：head 恒为无 body 的 const
+    if (c == 2) return E.Lam(E.Const(0), Gen(d-1));
+    if (c == 3) return E.Let(E.Const(0), Gen(d-1), Gen(d-1));
+    if (c == 4) return E.App(E.Const(1), E.Lit(r.Next(100))); // delta 直接形态
+    if (c == 5) return E.App(E.Const(10), E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)));
+    if (c == 6) return E.Proj(r.Next(2), E.App(E.App(E.App(E.Const(20), Gen(d-1)), Gen(d-1)), Gen(d-1)));
+    return Gen(d-1);
+  }
+  public static void Seed(int s) { r = new Random(s); }
+}
+public static class Runner {
+  [DllImport("kernel32")] static extern IntPtr VirtualAlloc(IntPtr a, UIntPtr s, uint t, uint p);
+  public delegate ulong Fn4(IntPtr obj, ulong off, ulong tbl, ulong fuel);
+  public delegate ulong Fn1(ulong x);
+  static Fn4 fn; static Fn1 rf; static Fn1 bf; static Fn1 nf;
+  public delegate ulong Fn3(IntPtr obj, ulong off, ulong tbl);
+  static Fn3 stepFn; static Fn1 bb; static Fn4 deq; static Fn1 pOk, pNoTag, pNoSpine, pOob;
+  static IntPtr obj;
+  public static int FirstFailIdx = -1;
+  static Fn1 P2(IntPtr code, int off) { return (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, off), typeof(Fn1)); }
+  public static int[] ProjOffs;
+  static Fn1 d1, d2, d3, d4;
+  public static void InitDbg(int a, int b, int c, int d) { d1 = P2d(a); d2 = P2d(b); d3 = P2d(c); d4 = P2d(d); }
+  static Fn1 P2d(int off) { return (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, off), typeof(Fn1)); }
+  static IntPtr codeBase;
+  public static void InitDeq(int off) { deq = (Fn4)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, off), typeof(Fn4)); }
+  public static string Dbg() { return "noSpine=" + (d1(0) >> 1) + " noRec=" + (d2(0) >> 1) + " noMajor=" + (d3(0) >> 1) + " noRule=" + (d4(0) >> 1); }
+  public static void Init(byte[] blob, int whnfOff, int rootOff, int byteOff, int ncOff, int stepOff = -1, int betaByteOff = -1) {
+    IntPtr code = VirtualAlloc(IntPtr.Zero, (UIntPtr)(blob.Length + 1200000), 0x3000, 0x40);
+    codeBase = code;
+    Marshal.Copy(blob, 0, code, blob.Length);
+    Marshal.Copy(new byte[1200000], 0, IntPtr.Add(code, blob.Length), 400000);
+    fn = (Fn4)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, whnfOff), typeof(Fn4));
+    rf = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, rootOff), typeof(Fn1));
+    bf = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, byteOff), typeof(Fn1));
+    nf = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, ncOff), typeof(Fn1));
+    if (stepOff >= 0) stepFn = (Fn3)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, stepOff), typeof(Fn3));
+    if (betaByteOff >= 0) bb = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(code, betaByteOff), typeof(Fn1));
+    if (ProjOffs != null) { pOk = P2(code, ProjOffs[0]); pNoTag = P2(code, ProjOffs[1]); pNoSpine = P2(code, ProjOffs[2]); pOob = P2(code, ProjOffs[3]); }
+  }
+  static byte[] Build(E e, out int root) {
+    byte[] d = new byte[8192];
+    int pos = 0;
+    ENC.Encode(d, ref pos, e, out root);
+    int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
+    int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
+    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 1, 0);
+    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(0), out b0); ENC.Encode(d, ref pos, E.Bvar(1), out b1);
+    int rhs = pos; pos = ENC.Node(d, pos, 5, b0, b1, 0);
+    int rule = pos; pos = ENC.Node(d, pos, 51, 20, 2, rhs); pos = ENC.Node(d, pos, 0, 0, 0, 0) + 0;
+    pos = rule + 40;
+    int rec = pos; pos = ENC.Node(d, pos, 50, 10, 0, 0); pos = ENC.Node(d, pos, rule, 0, 0, 0);
+    pos = rec + 48;
+    int hdr = pos;
+    pos = ENC.Node(d, pos, 60, body, ctor, rec);
+    Array.Resize(ref d, pos);
+    return d;
+  }
+  static string Show(E e) {
+    if (e.Tag == 1) return "v" + e.A;
+    if (e.Tag == 4) return "c" + e.A;
+    if (e.Tag == 9) return e.A.ToString();
+    if (e.Tag == 5) return "(" + Show(e.Kids[0]) + " " + Show(e.Kids[1]) + ")";
+    if (e.Tag == 6) return "(fn " + Show(e.Kids[1]) + ")";
+    if (e.Tag == 8) return "(let " + Show(e.Kids[2]) + ")";
+    if (e.Tag == 11) return "(proj" + e.B + " " + Show(e.Kids[0]) + ")";
+    return "?";
+  }
+  public static string Go(byte[] blob, int whnfOff, int rootOff, int byteOff, int ncOff, int n, int seed) {
+    Init(blob, whnfOff, rootOff, byteOff, ncOff);
+    GEN.Seed(seed);
+    int pass = 0, fail = 0; string first = "";
+    for (int i = 0; i < n; i++) {
+      E e = GEN.Gen(3);
+      int root;
+      byte[] d = Build(e, out root);
+      int tbl = d.Length - 32;
+      obj = Marshal.AllocHGlobal(24 + d.Length);
+      for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(obj, k, 0);
+      Marshal.Copy(d, 0, IntPtr.Add(obj, 24), d.Length);
+      ulong len = fn(obj, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((100 << 1) | 1)) >> 1;
+      byte[] got = new byte[len];
+      for (int k = 0; k < (int)len; k++) got[k] = (byte)((int)bf((ulong)((k << 1) | 1)) >> 1);
+      E exp = REF.Whnf(e, 100);
+      int eroot; byte[] ed = new byte[8192]; int ep = 0;
+      ENC.Encode(ed, ref ep, exp, out eroot);
+      bool ok = (int)len == ep;
+      if (ok) for (int k = 0; k < ep; k++) if (got[k] != ed[k]) { ok = false; break; }
+      Marshal.FreeHGlobal(obj);
+      if (ok) pass++;
+      else {
+        fail++;
+        if (first.Length == 0) {
+          FirstFailIdx = i;
+          var sb = new StringBuilder();
+          sb.AppendLine("cases=" + n + " pass=" + pass + " fail=" + fail);
+          sb.AppendLine("first: " + Show(e) + "  =>  exp " + Show(exp) + "  [len got=" + len + " exp=" + ep + "]");
+          var gs = new StringBuilder(); var es = new StringBuilder();
+          for (int k = 0; k + 32 <= (int)len; k += 32) gs.Append(got[k] + ",");
+          for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
+          sb.AppendLine("  gotTags=" + gs);
+          sb.AppendLine("  expTags=" + es);
+          first = sb.ToString();
+        }
+      }
+    }
+    if (fail == 0) return "cases=" + n + " pass=" + pass + " fail=0";
+    return first;
+  }
+
+  static string RunGet(E e, int fuel, out ulong nc) {
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    obj = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(obj, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(obj, 24), d.Length);
+    ulong len = fn(obj, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((fuel << 1) | 1)) >> 1;
+    nc = nf(0) >> 1;
+    var gs = new StringBuilder();
+    for (int k = 0; k + 32 <= (int)len; k += 32) gs.Append(((int)bf((ulong)((k << 1) | 1)) >> 1) + ",");
+    Marshal.FreeHGlobal(obj);
+    return gs.ToString();
+  }
+
+  public static string Debug(int caseIndex, int seed, int maxFuel) {
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= caseIndex; i++) e = GEN.Gen(3);
+    var sb = new StringBuilder();
+    sb.AppendLine("case=" + caseIndex + " e=" + Show(e));
+    for (int f = 1; f <= maxFuel; f++) {
+      ulong nc;
+      string gs = RunGet(e, f, out nc);
+      E exp = REF.Whnf(e, f);
+      var ed = new byte[8192]; int ep = 0; int er;
+      ENC.Encode(ed, ref ep, exp, out er);
+      var es = new StringBuilder();
+      for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
+      bool ok = gs == es.ToString();
+      sb.AppendLine("fuel=" + f + (ok ? " OK" : " DIFF") + " nc=" + nc + " got=[" + gs + "] exp=[" + es + "]");
+    }
+    return sb.ToString();
+  }
+
+  public static string DebugStep(int caseIndex, int seed) {
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= caseIndex; i++) e = GEN.Gen(3);
+    var sb = new StringBuilder();
+    sb.AppendLine("e=" + Show(e));
+    sb.AppendLine("stepT: " + StepOnce(e));
+    E s = REF.Step(e);
+    sb.AppendLine("refStep: " + (s == null ? "(none)" : Show(s)));
+    return sb.ToString();
+  }
+
+  public static string StepOnce(E e) {
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o2 = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o2, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o2, 24), d.Length);
+    ulong len = stepFn(o2, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+    var gs = new StringBuilder();
+    for (int k = 0; k + 32 <= (int)len; k += 32) gs.Append(((int)bb((ulong)((k << 1) | 1)) >> 1) + ",");
+    Marshal.FreeHGlobal(o2);
+    return "step len=" + len + " tags=" + gs;
+  }
+
+  static bool Fails(E e) {
+    ulong nc;
+    string gs = RunGet(e, 100, out nc);
+    E exp = REF.Whnf(e, 100);
+    var ed = new byte[8192]; int ep = 0; int er;
+    ENC.Encode(ed, ref ep, exp, out er);
+    var es = new StringBuilder();
+    for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
+    return gs != es.ToString();
+  }
+
+  static void Collect(E e, List<int[]> acc, List<int> cur) {
+    acc.Add(cur.ToArray());
+    if (e.Kids == null) return;
+    for (int i = 0; i < e.Kids.Length; i++) { cur.Add(i); Collect(e.Kids[i], acc, cur); cur.RemoveAt(cur.Count - 1); }
+  }
+  static E Replace(E e, int[] path, E nw) {
+    if (path.Length == 0) return nw;
+    E[] kids = (E[])e.Kids.Clone();
+    int[] rest = new int[path.Length - 1];
+    for (int i = 1; i < path.Length; i++) rest[i - 1] = path[i];
+    kids[path[0]] = Replace(e.Kids[path[0]], rest, nw);
+    E r = new E(e.Tag); r.A = e.A; r.B = e.B; r.Kids = kids; return r;
+  }
+  static string Tags(E e) {
+    byte[] d = new byte[8192]; int pos = 0; int off;
+    ENC.Encode(d, ref pos, e, out off);
+    var sb = new StringBuilder();
+    for (int k = 0; k + 32 <= pos; k += 32) sb.Append(d[k] + ",");
+    return sb.ToString();
+  }
+  public static string Minimize(int caseIndex, int seed) {
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= caseIndex; i++) e = GEN.Gen(3);
+    if (!Fails(e)) return "case " + caseIndex + " does not fail";
+    for (int iter = 0; iter < 100; iter++) {
+      var paths = new List<int[]>();
+      Collect(e, paths, new List<int>());
+      paths.Sort(delegate(int[] a, int[] b) { return b.Length.CompareTo(a.Length); });
+      bool shrunk = false;
+      foreach (int[] path in paths) {
+        if (path.Length == 0) continue;
+        E cand = Replace(e, path, E.Lit(1));
+        if (Fails(cand)) { e = cand; shrunk = true; break; }
+      }
+      if (!shrunk) break;
+    }
+    E exp2 = REF.Whnf(e, 100);
+    return "minimal: " + Show(e) + "\n  exp: " + Show(exp2) + "\n  tagsGot=" + Tags(e) + "\n  tagsExp=" + Tags(exp2);
+  }
+  public static string RunE(E e, int fuel) {
+    ulong nc;
+    string gs = RunGet(e, fuel, out nc);
+    E exp = REF.Whnf(e, fuel);
+    return "e=" + Show(e) + "\n  fuel=" + fuel + " nc=" + nc + " got=" + gs + "\n  exp=" + Show(exp) + " tags=" + Tags(exp);
+  }
+  public static string RunE2(E e, int fuel) {
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    obj = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(obj, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(obj, 24), d.Length);
+    ulong len = fn(obj, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((fuel << 1) | 1)) >> 1;
+    int rr = (int)(rf(0) >> 1);
+    var sb = new StringBuilder();
+    sb.AppendLine("fuel=" + fuel + " len=" + len + " root=" + rr);
+    for (int n = 0; n + 32 <= (int)len; n += 32) {
+      sb.Append("node" + (n / 32) + ": ");
+      for (int k = 0; k < 4; k++) {
+        ulong v = 0;
+        for (int b = 0; b < 8; b++) v |= (ulong)((int)bf((ulong)(((n + k * 8 + b) << 1) | 1)) >> 1) << (8 * b);
+        sb.Append(v + " ");
+      }
+      sb.AppendLine();
+    }
+    Marshal.FreeHGlobal(obj);
+    return sb.ToString();
+  }
+  public static string RunCase(int caseIndex, int seed, int fuel) {
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= caseIndex; i++) e = GEN.Gen(3);
+    return RunE(e, fuel);
+  }
+  public static string Counters(int caseIndex, int seed) {
+    GEN.Seed(seed);
+    E e = null;
+    for (int i = 0; i <= caseIndex; i++) e = GEN.Gen(3);
+    ulong nc;
+    RunGet(e, 100, out nc);
+    return "case=" + caseIndex + " e=" + Show(e) + " nc=" + nc;
+  }
+
+  static byte[] Build2(E e1, E e2, out int r1, out int r2) {
+    byte[] d = new byte[16384];
+    int pos = 0;
+    ENC.Encode(d, ref pos, e1, out r1);
+    ENC.Encode(d, ref pos, e2, out r2);
+    int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
+    int body = pos; pos = ENC.Node(d, pos, 40, 1, lit7, 0);
+    int ctor = pos; pos = ENC.Node(d, pos, 52, 20, 1, 0);
+    int b0, b1; ENC.Encode(d, ref pos, E.Bvar(0), out b0); ENC.Encode(d, ref pos, E.Bvar(1), out b1);
+    int rhs = pos; pos = ENC.Node(d, pos, 5, b0, b1, 0);
+    int rule = pos; pos = ENC.Node(d, pos, 51, 20, 2, rhs); pos = rule + 40;
+    int rec = pos; pos = ENC.Node(d, pos, 50, 10, 0, 0); pos = ENC.Node(d, pos, rule, 0, 0, 0);
+    pos = rec + 48;
+    pos = ENC.Node(d, pos, 60, body, ctor, rec);
+    Array.Resize(ref d, pos);
+    return d;
+  }
+
+  static string Bytes(E e) {
+    byte[] d = new byte[8192]; int pos = 0; int off;
+    ENC.Encode(d, ref pos, e, out off);
+    var sb = new StringBuilder();
+    for (int k = 0; k < pos; k++) sb.Append(d[k] + ",");
+    return sb.ToString();
+  }
+
+  public static bool RefEq(E a, E b) { return Bytes(REF.Whnf(a, 160)) == Bytes(REF.Whnf(b, 160)); }
+
+  public static string DefEqGo(byte[] blob, int isDeqOff, int n, int seed) {
+    GEN.Seed(seed);
+    InitDeq(isDeqOff);
+    int pass = 0, fail = 0; string first = "";
+    for (int i = 0; i < n; i++) {
+      E e1 = GEN.Gen(3);
+      E e2;
+      int mode = i % 3;
+      if (mode == 0) e2 = e1;
+      else if (mode == 1) { E s = REF.Step(e1); e2 = (s != null) ? s : e1; }
+      else e2 = GEN.Gen(3);
+      int r1, r2;
+      byte[] d = Build2(e1, e2, out r1, out r2);
+      int tbl = d.Length - 32;
+      IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+      for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+      Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+      ulong got = deq(o, (ulong)((r1 << 1) | 1), (ulong)((r2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+      bool exp = RefEq(e1, e2);
+      Marshal.FreeHGlobal(o);
+      if ((got != 0) == exp) pass++;
+      else {
+        fail++;
+        if (first.Length == 0) first = "cases=" + n + " pass=" + pass + " fail=" + fail + "\n  a=" + Show(e1) + "\n  b=" + Show(e2) + "\n  got=" + got + " exp=" + exp;
+      }
+    }
+    if (fail == 0) return "defeq cases=" + n + " pass=" + pass + " fail=0";
+    return first;
+  }
+
+  public static string DefEqOne(E e1, E e2) {
+    int r1, r2;
+    byte[] d = Build2(e1, e2, out r1, out r2);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    ulong got = deq(o, (ulong)((r1 << 1) | 1), (ulong)((r2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+    bool exp = RefEq(e1, e2);
+    Marshal.FreeHGlobal(o);
+    return "a=" + Show(e1) + " b=" + Show(e2) + " got=" + got + " exp=" + exp;
+  }
+}
