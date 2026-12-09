@@ -1433,15 +1433,53 @@ l_exprIotaBaT:
         mov     [rel dbgC], rdi
         lea     rax, [rel iotaFinal]
         mov     [rel argBase], rax
-        mov     rcx, [rel iotaFinal]
-        mov     [rel dbgD], rcx
-
-        mov     rax, [rel tblOrigBase]
-        mov     [rel curBase], rax
+        ; ---- kernel 风格：先拷 rhs（lambda 包裹），再依次拼 App（跳过 major）----
+        mov     qword [rel betaLen], 0
+        mov     qword [rel subst], 0
+        mov     qword [rel argN], 0
+        mov     rcx, [rel tblOrigBase]
+        test    rcx, rcx
+        jnz     .iro_base_ok
+        mov     rcx, r14
+.iro_base_ok:
+        mov     [rel curBase], rcx
         mov     rcx, [rel ruleRhs]
         call    copyNode
+        mov     [rel brAcc], rax
+        mov     qword [rel brK], 0
+        mov     rcx, [rel dbgC]
+        mov     [rel brPtr], rcx
+        ; majorPos = nparams + nmotives + nminors + nfields
+        mov     rax, [rel lzNparams]
+        add     rax, [rel lzNMotives]
+        add     rax, [rel lzNMinors]
+        add     rax, [rel lzNfields]
+        mov     [rel brN], rax
+.iro_apply_loop:
+        mov     rax, [rel brK]
+        cmp     rax, [rel brPtr]
+        jae     .iro_apply_done
+        cmp     rax, [rel brN]
+        je      .iro_apply_next
+        mov     [rel curBase], r14
+        lea     r11, [rel iotaFinal]
+        mov     rcx, [r11 + rax*8]
+        add     rcx, r14
+        call    copyNode
+        mov     rcx, rax
+        mov     rdx, [rel brAcc]
+        mov     rax, 5
+        xor     r8d, r8d
+        call    emit4
+        mov     [rel brAcc], rax
+.iro_apply_next:
+        inc     qword [rel brK]
+        jmp     .iro_apply_loop
+.iro_apply_done:
+        mov     qword [rel stepKind], 2
         mov     rcx, [rel ibase]
         mov     [rel curBase], rcx
+        mov     rax, [rel brAcc]
         jmp     .iro_done
 .iro_nocopy:
         inc     qword [rel iotaMiss2]

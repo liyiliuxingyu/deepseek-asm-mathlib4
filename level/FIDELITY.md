@@ -794,3 +794,26 @@ result = App( ...App(App(App(App(rhs, params...), motives...), minors...), field
 1. asm iota 鏀逛负銆屾嫹 rhs锛堟暣妫?lambda锛? 渚濇鎷?App锛坧arams, motives, minors, fields, extra锛夈€嶏紱
 2. 鍚堟垚璇枡鐨勮鍒?rhs 鏀规垚 lambda 鍖呰９褰㈠紡锛堜笌 kernel 涓€鑷达級锛屽弬鐓у疄鐜板悓姝ワ紙REF 闇€瑕?betaRev锛夛紱
 3. 璺戝叏閮ㄥ洖褰?+ EnvGo銆?
+
+## 35. 鍐呮牳椋庢牸 iota 宸插疄鐜帮紙鍚堟垚瑙勫垯鏀逛负 lambda 鍖呰９锛?
+鎸?Lean `inductive_reduce_rec` 鐨勮涔夐噸鍐?asm iota锛?
+1. 鐢?`tblOrigBase` 鎷疯礉鏁存５ rule rhs锛坙ambda 鍖呰９褰㈠紡锛夛紱
+2. 渚濇鎷?App锛歚params/motives/minors/fields`锛堣烦杩?major 浣嶇疆锛夛紝鍐嶆嫾 major 涔嬪悗鐨勯澶栧疄鍙傦紱
+3. 鍚庣画鐢?whnf 鐨?beta 姝ラ娑堝寲杩欎簺 lambda銆?
+鍚堟垚琛ㄧ殑瑙勫垯 rhs 鍚屾鏀规垚 lambda 鍖呰９锛堜笌 kernel 鐨?`mk_lambda(m_params, mk_lambda(Cs, mk_lambda(minors, mk_lambda(b_u, e_app))))` 涓€鑷达級锛?
+```
+C20: lam p1 (lam p2 (lam f1 (lam f2 (App v1 v0))))
+D30: lam p1 (lam f1 v0)
+E40: lam p1 (lam M (lam m0 (lam f0 (lam f1 (App (App v2 v1) v0)))))
+```
+
+锛堝弬鐓у疄鐜?REF 浠嶇洿鎺ョ畻鏈€缁堢粨鏋滐紝涓よ竟鏈€缁堝€间竴鑷淬€傦級
+
+### 褰撳墠鐘舵€?
+```
+ShapeTest 17/17 鍏ㄨ繃 鉁?Go seed12345: n=1..8 鍏ㄨ繃锛宯=9 鏃?asm 宕╂簝
+宕╂簝鐢ㄤ緥 = case 8: (proj0 ((c30 (proj0 ...)) (...)))  鈥斺€?鍚祵濂?proj
+```
+
+### 涓嬩竴杞?
+鐢ㄨ琛ㄨ揪寮忓仛鏈€灏忓鐜帮紙鍗曠嫭鏋勯€狅級锛屽畾浣嶅祵濂?proj 鍦ㄦ柊 iota/beta 璺緞涓婄殑宕╂簝鐐广€?

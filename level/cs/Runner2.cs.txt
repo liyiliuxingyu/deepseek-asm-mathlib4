@@ -266,19 +266,15 @@ public static class Runner {
     int ctor3 = pos; pos = ENC.Node(d, pos, 52, 40, 1, 0);
     int ctor2 = pos; pos = ENC.Node(d, pos, 52, 30, 1, ctor3);
     int ctor1 = pos; pos = ENC.Node(d, pos, 52, 20, 2, ctor2);
-    int b2r, b3r; ENC.Encode(d, ref pos, E.Bvar(2), out b2r); ENC.Encode(d, ref pos, E.Bvar(3), out b3r);
-    int rhs1 = pos; pos = ENC.Node(d, pos, 5, b2r, b3r, 0);
-    int b1r; ENC.Encode(d, ref pos, E.Bvar(1), out b1r);
+    // 与 Lean 内核一致：rule rhs 是 lambda 包裹的（binder 顺序 params, motives, minors, fields）
+    E t = E.Const(3);
+    int rhs1; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.App(E.Bvar(1), E.Bvar(0)))))), out rhs1);
+    int rhs2; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Bvar(0))), out rhs2);
+    int rhsB; ENC.Encode(d, ref pos, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.Lam(t, E.App(E.App(E.Bvar(2), E.Bvar(1)), E.Bvar(0))))))), out rhsB);
     int rule2 = pos; pos += 40;
     int rule1 = pos; pos += 40;
-    int e2r, e3r, e4r;
-    ENC.Encode(d, ref pos, E.Bvar(2), out e2r);
-    ENC.Encode(d, ref pos, E.Bvar(3), out e3r);
-    ENC.Encode(d, ref pos, E.Bvar(4), out e4r);
-    int rhsB1 = pos; pos = ENC.Node(d, pos, 5, e2r, e3r, 0);
-    int rhsB = pos; pos = ENC.Node(d, pos, 5, rhsB1, e4r, 0);
     int ruleB = pos; pos += 40;
-    ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
+    ENC.Node(d, rule2, 51, 30, 1, rhs2); SetQ(d, rule2 + 32, 0);
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
     ENC.Node(d, ruleB, 51, 40, 2, rhsB); SetQ(d, ruleB + 32, 0);
     int recB = pos; pos += 64;
@@ -988,6 +984,12 @@ public static class Runner {
     }
     Marshal.FreeHGlobal(o);
     return sb.ToString();
+  }
+
+  public static string ShowCase(int seed, int index) {
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    return "case=" + index + " expr: " + Show(e);
   }
 
   public static string ShapeTest(byte[] blob, int whnfOff, int rootOff, int byteOff) {
