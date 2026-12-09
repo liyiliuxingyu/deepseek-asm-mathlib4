@@ -1141,3 +1141,33 @@ REF 蹇呴』**閫愭潯闀滃儚 asm 鐨勫畧鍗潯浠?*锛堣€屼笉鏄�
 synthetic whnf 宸垎锛? seeds x 200 = 1600/1600 鍏ㄩ儴涓€鑷?鉁?ShapeTest锛?0/30 鉁?鐪熷疄鐜 EnvGo锛歝ase0 (Nat.add 2 3 -> 5) OK锛沜ase1/2 浠?BAD锛坮oot tag=5锛屽緟缁х画锛?```
 
 杩欐槸鏈」鐩涓€娆¤鍚堟垚璇枡宸垎鍦ㄥ叏閮ㄥ鐓?seed 涓?0 澶遍厤銆?
+
+## 55. 鍏ㄥ樊鍒嗛獙璇侊細whnf 1600/1600銆乨efeq 200/200銆乴azy2 200/200銆乫uzz 3000 骞插噣
+
+```
+whnf  synthetic 8 seeds x 200 = 1600/1600 涓€鑷?defeq 100 x 2 seeds = 200/200
+lazy2 100 x 2 seeds = 200/200
+fuzz  n=3000 crashes=0 bad=0 maxLen=27296
+ShapeTest 30/30
+```
+
+### 鐪熷疄鐜 EnvGo 鐜扮姸锛坈ase1/2 浠?BAD锛?
+閫?fuel 杩借釜锛坈ase1 = Nat.add (succ zero) 3锛夛細
+
+```
+fuel=1 len=1120  root=1088  锛圢at.add 娣?delta 鍚庢纭舰鎬侊級
+fuel=2 len=1696  root=1664
+fuel=3 len=1792  root=1760
+fuel=4 len=3968  root=3936  锛堟煇姝ュ睍寮€寰堝ぇ锛?fuel=5 len=800   root=768   锛坰tuck锛?```
+
+stuck 椤硅В鐮侊細
+
+```
+root = App(proj0(App(App(const511226450, lam), lit3)), App(Nat.succ, Nat.zero))
+```
+
+鍗冲嚭鐜般€屽绫诲瀷鍋?proj銆嶇殑鎬」锛岃鏄?**鐪熷疄鐜涓?rec/def 灞曞紑閾句腑鏌愪竴姝ユ妸鍙傛暟閰嶉敊浜?*
+锛堝緢鍙兘鏄?Nat.brecOn/Nat.below 杩欑被鍚?proj 鐨?def锛夈€?
+### 涓嬩竴杞?
+1. 浠?t3_export.out.txt 閲屽彇 NAME 琛紝纭 const 511226450 / 937059972 鏄摢涓父閲忥紱
+2. 瀵?case1 鍋氶€?fuel 鍏蜂綋鏍?dump锛堣妭鐐圭骇锛夛紝瀹氫綅绗竴娆″嚭鐜?proj 鐨勬楠ゃ€?
