@@ -729,8 +729,10 @@ public static class Runner {
   static void WQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
   static long LeanNameHash(string s) { long acc = 0; foreach (char c in s) acc = (acc * 131 + c) % 1000000007; return acc; }
 
-  public static string EnvGo(byte[] blob, int whnfOff, int rootOff, int byteOff, string path) {
+  public static string EnvGo(byte[] blob, int whnfOff, int rootOff, int byteOff, int[] counters, string path) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
+    Fn1[] cg = new Fn1[counters.Length];
+    for (int i = 0; i < counters.Length; i++) cg[i] = P2(codeBase, counters[i]);
     string[] lines = System.IO.File.ReadAllLines(path);
     string hex = "";
     var defs = new List<long[]>();
@@ -811,10 +813,14 @@ public static class Runner {
     var sb = new StringBuilder();
     long[] expected = new long[] { 5, 4, 5 };
     for (int i = 0; i < cases.Count; i++) {
+      long[] cb = new long[cg.Length];
+      for (int k = 0; k < cg.Length; k++) cb[k] = (long)(cg[k](1) >> 1);
       IntPtr o = Marshal.AllocHGlobal(24 + pos);
       for (int k = 0; k < 24 + pos; k++) Marshal.WriteByte(o, k, 0);
       Marshal.Copy(d, 0, IntPtr.Add(o, 24), pos);
       ulong len = fn(o, (ulong)((cases[i] << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((200 << 1) | 1)) >> 1;
+      var cbt = new StringBuilder();
+      for (int k = 0; k < cg.Length; k++) cbt.Append((long)(cg[k](1) >> 1) - cb[k]).Append(' ');
       long tag = 0, val = 0;
       if (len >= 32) { tag = (long)(bf((ulong)((0 << 1) | 1)) >> 1); val = (long)(bf((ulong)((8 << 1) | 1)) >> 1); }
       bool ok = len == 32 && tag == 9 && (i >= expected.Length || val == expected[i]);
@@ -826,6 +832,7 @@ public static class Runner {
         dump.Append(gt).Append(':').Append(ga).Append(' ');
       }
       sb.AppendLine("  first24=" + dump);
+      sb.AppendLine("  counters(+): " + cbt);
       Marshal.FreeHGlobal(o);
     }
     return "env cases=" + cases.Count + "\n" + sb.ToString();

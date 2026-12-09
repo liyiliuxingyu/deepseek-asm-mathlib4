@@ -1,12 +1,9 @@
 import Lean.Meta.WHNF
 open Lean
 
-/-- 名称哈希：稳定、跨进程一致（导出/对拍两端都用它） -/
+/-- 名称哈希：与 C# 侧完全一致 -/
 def nameHash (n : Name) : Nat :=
   n.toString.foldl (fun acc c => (acc * 131 + c.toNat) % 1000000007) 0
-
-structure Buf where
-  bytes : Array UInt8 := #[]
 
 def putU64 (b : Array UInt8) (x : UInt64) : Array UInt8 :=
   let byte (s : UInt64) : UInt8 := UInt8.ofNat ((x >>> s) &&& 0xFF).toNat
@@ -67,32 +64,44 @@ def main : IO Unit := do
   let env ← importModules #[{module := `Lean.Meta.WHNF}] {} 0
   let mut b : Array UInt8 := #[]
   let mut out : Array String := #[]
-  let mut roots : Array (String × Nat) := #[]
-  -- 导出 defs
-  for n in [`Nat.add, `Nat.mul] do
+  let mut seen : Std.HashSet Name := {}
+  let mut queue : Array Name := #[`Nat.add, `Nat.mul]
+  let mut qi : Nat := 0
+  let mut defCount := 0
+  let mut recCount := 0
+  let mut ctorCount := 0
+  while qi < queue.size && defCount + recCount + ctorCount < 120 do
+    let n := queue[qi]!
+    qi := qi + 1
+    if seen.contains n then continue
+    seen := seen.insert n
     match env.find? n with
     | some (.defnInfo v) =>
       let (b1, r) := encExpr b v.value
       b := b1
-      roots := roots.push (("DEF", r))
       out := out.push s!"DEF {nameHash n} {r}"
-    | _ => IO.println s!"missing def {n}"
-  -- 导出 rec 规则 rhs
-  for n in [`Nat.rec, `List.rec, `Bool.rec] do
-    match env.find? n with
+      defCount := defCount + 1
+      for c in v.value.getUsedConstants do
+        if !seen.contains c then queue := queue.push c
     | some (.recInfo v) =>
       out := out.push s!"REC {nameHash n} {v.numParams} {v.numMotives} {v.numMinors} {v.getMajorIdx}"
+      recCount := recCount + 1
       for rule in v.rules do
         let (b1, r) := encExpr b rule.rhs
         b := b1
         out := out.push s!"RULE {nameHash n} {nameHash rule.ctor} {rule.nfields} {r}"
-    | _ => IO.println s!"missing rec {n}"
-  -- 导出 ctors
-  for n in [`Nat.zero, `Nat.succ, `List.nil, `List.cons, `Bool.true, `Bool.false] do
-    match env.find? n with
-    | some (.ctorInfo v) => out := out.push s!"CTOR {nameHash n} {v.numParams} {v.numFields}"
-    | _ => IO.println s!"missing ctor {n}"
-  -- 导出测试用例
+        for c in rule.rhs.getUsedConstants do
+          if !seen.contains c then queue := queue.push c
+    | some (.ctorInfo v) =>
+      out := out.push s!"CTOR {nameHash n} {v.numParams} {v.numFields}"
+      ctorCount := ctorCount + 1
+      for c in v.type.getUsedConstants do
+        if !seen.contains c then queue := queue.push c
+    | some (.inductInfo v) =>
+      for c in v.ctors do
+        if !seen.contains c then queue := queue.push c
+    | _ => pure ()
+  -- 测试用例
   let cases : Array Expr := #[
     mkApp2 (.const `Nat.add []) (.lit (.natVal 2)) (.lit (.natVal 3)),
     mkApp2 (.const `Nat.add []) (.app (.const `Nat.succ []) (.const `Nat.zero [])) (.lit (.natVal 3)),
@@ -104,4 +113,4 @@ def main : IO Unit := do
     out := out.push s!"CASE {r}"
   out := out.push s!"BUFFER {toHex b}"
   for line in out do IO.println line
-  IO.println "DONE"
+  IO.println s!"DONE defs={defCount} recs={recCount} ctors={ctorCount} buf={b.size}"

@@ -290,3 +290,72 @@ asm 的 nat 检查先查该表（nameId → opcode），再按 opcode 计算；
 保留 50–64 合成 id 作为 fallback（现有测试不受影响）。导出器为
 `Nat.succ/add/sub/mul/div/mod/pow/gcd/beq/ble/land/lor/xor/shiftLeft/shiftRight`
 写入对应 nameId。
+
+## 14. nat-op 映射表 + findRec stride 修复（本轮）
+
+### 修复：findRec 的 rec 链步长
+
+表格式 v2 把 rec 节点从 48B 扩到 64B（next 在 +56），但 `findRec`（stepT 用来判断是否走 iota）
+仍按 +40 走链 —— 这是 v2 改动遗留的 bug：**真实环境里第二个以后的 rec 永远找不到**。
+已改为 +56。
+
+### nat-op 映射表（tag 65）
+
+```
+natop (32B): [65, opcode, nameHash, next]
+header 扩为 64B: [60, body, ctor, rec, natop, 0, 0, 0]
+```
+
+asm 新增 `findNatOp`：先在 natop 表里查 nameHash → opcode，查不到再用合成 id 50–64（fallback，
+现有测试不受影响）。C# 侧用与 Lean 完全相同的名字哈希函数
+（`acc*131 + char ` mod 1000000007，已对照导出值验证：Nat.add=700045037 等）生成映射节点。
+
+### 结果：第一个真实环境归约成功
+
+```
+EnvGo case 0: Nat.add 2 3  →  len=32 tag=9 val=5  OK
+```
+
+即 asm 用**真实 Lean 表**（真实 body + 真实名字）把 `Nat.add 2 3` 归约成 5。
+
+### 未完成
+
+- case 1/2（`Nat.add (succ zero) 3`、`Nat.mul (succ zero) 5`）仍停在 `Nat.rec` 应用：
+  这两例需要 delta + **iota**（major = `Nat.succ zero`）。下一步给 EnvGo 加计数器
+  （recLookups/recFound/bodyHits/deepEnter）以定位 iota 是否被调用、在哪一步退出。
+
+## 15. 深度感知替换（substDepth）+ Nat.brecOn 发现（本轮）
+
+### 关键修复：替换必须感知 binder 深度
+
+原 `copyNode` 的 `subst`（beta）与 `argN/argBase`（iota）替换都是 **深度无关** 的：
+遇到 `bvar i` 就直接替换/减一，不考虑当前处于多少层 binder 内。
+真实环境里 lambda body 内部还有 binder（`fun m n => ...`），深度无关替换会把
+内层 binder 的变量错误替换掉。
+
+已加入 `substDepth` 全局：
+
+- lam/forallE 的 body、letE 的 body 在 `depth+1` 下拷贝；
+- bvar 处理：
+  - `i < depth`：保持不变；
+  - `i == depth`：用 subst 替换；
+  - `i > depth`：减一（argN 路径则先减 depth 再判断是否落在实参范围）。
+- 验证：手工 betaRev 用例仍全过（asm == 参照）。
+
+### 发现：`Nat.add` 的 body 用的是 `Nat.brecOn`，不是 `Nat.rec`
+
+调试（pStructTag 记录 findRec 的入参）发现 case 1 卡住时最后一次 findRec 的名字是
+`642703752` = **`Nat.brecOn`**。即 Lean 4 的 `Nat.add` 已编译为 binary/well-founded 递归子
+（`Nat.brecOn`），它是个 **def**，body 里再展开成 `Nat.rec`。
+
+之前的导出只导了 `Nat.add/Nat.mul` 两个 def 的 body，没有 `Nat.brecOn` 的 body →
+delta 到 brecOn 就断了。
+
+**修复**：导出器改为按 **常量闭包** 导出——从 `Nat.add/Nat.mul` 出发，
+递归收集 body/rule rhs 中出现的常量（def→body、rec→rules、ctor→type、induct→ctors），
+上限 120 个，全部写进同一个 BUFFER。
+
+### 其他
+
+- 新增调试计数器 `iotaMiss`/`iotaRule`/`recFound`（含 getter），EnvGo 打印每次用例的增量；
+- `findRec` 之前统计不到 found，现已在命中处计数。
