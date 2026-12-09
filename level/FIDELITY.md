@@ -850,3 +850,16 @@ case8 鍙樻垚鏅€氬け閰嶏細
 
 ### 涓嬩竴杞?
 瀵?case8 鍋氶€?fuel 杩借釜锛岀湅鏂?iota 鐢熸垚鐨?`App(rhs-lambda, args)` 涓轰粈涔堟病鏈夊湪鍚庣画 beta 姝ラ閲岃瀹屽叏娑堝寲銆?
+
+## 38. case8 閫?fuel 杞ㄨ抗锛歩ota 杈撳嚭姝ｇ‘锛屽悗缁?beta 閾炬病娑堝寲瀹?
+```
+fuel=1: proj 鍙栧瓧娈碉紙root=896, len=928锛夆湏
+fuel=2: iota 鐢熸垚 App(rhs-lambda, 鍙傛暟...)锛坙en=992, root=960锛夆湏 褰㈡€佹纭?fuel=3: beta 寮€濮嬪墺 lambda锛屼絾杈撳嚭鍙嶈€屽彉澶э紙len=1440锛?鏈€缁?  len=224 gotTags=20,10,31,4,9,5,5
+鍙傜収:  len=192 expTags=9,9,5,31,4,5   ((7 71) c3)
+```
+
+fuel=2 鐨勬爲鍙互鐪嬪嚭 iota 缁撴灉姝ｇ‘锛氬灞?4 涓祵濂?lam锛堝搴?params2+fields2锛夛紝
+渚濇搴旂敤鍒?`(c1 60)` 绛夊疄鍙傘€備絾鍚庣画姣忔 beta 鍚庢爲鍙嶈€岃啫鑳€锛岃鏄?**betaRev 鍦ㄥ鐞?銆屽鍙傛暟搴旂敤 + 宓屽 lambda銆嶆椂鏇挎崲/鎷兼帴鏈夎**锛堟鍓?ShapeTest 鍙鐩栦簡 3 鍙傜畝鍗曟儏鍐碉級銆?
+### 涓嬩竴杞?
+鏋勯€犱笌 iota 杈撳嚭鍚屽舰鐨勭洿鎺ョ敤渚嬶細
+`App(App(App(App(lam4, a), b), c), d)` 鍏朵腑 lam4 body 鍚?v1/v0锛?鎶婂畠鍔犺繘 ShapeTest锛屽鐓?asm 涓?REF锛岄攣瀹?betaRev 鐨勫灞傛浛鎹㈤棶棰樸€?
