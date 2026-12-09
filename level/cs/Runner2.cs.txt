@@ -1134,6 +1134,10 @@ public static class Runner {
       E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(1), E.Bvar(0)))),
       E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.Lam(E.Const(0), E.App(E.Bvar(2), E.Bvar(0))))),
       E.Let(E.Const(0), E.App(E.Bvar(1), E.Lit(4)), E.App(E.Bvar(0), E.Bvar(1))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.App(E.App(E.Const(20), E.Bvar(2)), E.Bvar(1))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(2), E.Bvar(1)))),
+      E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.Lam(E.Const(0), E.App(E.Bvar(3), E.Bvar(2)))),
+      E.App(E.Let(E.Const(0), E.App(E.Const(1), E.Lit(4)), E.App(E.Bvar(0), E.Bvar(2))), E.Lit(9)),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {

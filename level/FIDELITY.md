@@ -983,3 +983,21 @@ E64: tag=1 a=1     (鍙傜収 bvar1)
 ### 涓嬩竴杞?
 閽堝璇ュ樊寮傛瀯閫犳渶灏忓舰鐘讹細`Let(c0, val=App(c1,4), body=App(App(c20, Bvar2), Bvar1))` 涔嬬被
 锛堣嚜鐢?bvar 鍦?zeta 涓嬪簲鍑忎竴锛夛紝楠岃瘉 asm 鏄惁澶氬噺锛涗慨濂藉悗鍐嶈窇涓?seed銆?
+
+## 45. 琛?4 涓€岃嚜鐢?bvar + zeta銆嶅舰鐘剁敤渚嬶細鍏ㄩ儴閫氳繃
+
+鏂板锛?6鈥?9锛夛細
+
+```
+26: Let(c0, val=App(c1,4), App(App(c20, Bvar2), Bvar1))       OK
+27: Let(c0, val=App(c1,4), Lam(c0, App(Bvar2, Bvar1)))       OK
+28: Let(c0, val=App(c1,4), Lam(c0, App(Bvar3, Bvar2)))       OK
+29: App(Let(c0, val=App(c1,4), App(Bvar0, Bvar2)), Lit(9))   OK
+```
+
+璇存槑 asm 鐨?zeta 娣卞害璇箟锛堣嚜鐢卞彉閲忓噺涓€銆佺粦鍙橀噺涓嶅彉锛夊湪杩欎釜灞傞潰宸茬粡姝ｇ‘銆?
+### 鍓╀綑鐨勯殢鏈哄け閰?
+case10 閫?fuel锛歊EF 2 姝ュ氨鍒版渶缁堝舰鎬侊紝asm 闇€瑕佹洿澶氭锛坕ota 浜х敓 lambda 搴旂敤閾惧悗鍐嶉€愭 beta锛夛紱
+鏈€缁堜袱鑰?tags 瀹屽叏鐩稿悓銆佸彧鏈変竴涓?bvar 绱㈠紩宸?1锛圙64=0 vs E64=1锛夈€?涓ょ zeta 閮芥槸鏃犳潯浠舵浛鎹紙betaT .maybe_let 涓?REF StepK tag 8 涓€鑷达級锛?鎵€浠ュ樊寮傚嚭鐜板湪鏇存棭鏌愪竴姝ョ殑鎷疯礉杩囩▼涓紙寰堝彲鑳芥槸浠庤〃閲屾嫹璐?body 鏃?substDepth 娌℃湁浠?0 寮€濮嬶級銆?
+### 涓嬩竴杞?
+纭 .d_bodyok / iota rhs 鎷疯礉涔嬪墠涔熸妸 substDepth 褰掗浂锛涘苟瀵?case10 鍋氶€愭鑺傜偣绾у榻愩€?
