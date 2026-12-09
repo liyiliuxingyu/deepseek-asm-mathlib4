@@ -909,7 +909,7 @@ public static class Runner {
         long v5 = (long)(ri((ulong)((k * 8 + 5) << 1 | 1)) >> 1);
         long v6 = (long)(ri((ulong)((k * 8 + 6) << 1 | 1)) >> 1);
         long v7 = (long)(ri((ulong)((k * 8 + 7) << 1 | 1)) >> 1);
-        sb.AppendLine("  step " + k + ": ibase=" + v0 + " root=" + v1 + " retLen=" + v2 + " kind=" + v3 + " nc=" + v4 + " newRoot=" + v5 + " ncBeta=" + v6 + " ncProj=" + v7);
+        sb.AppendLine("  step " + k + ": ibase=" + v0 + " root=" + v1 + " retLen=" + v2 + " kind=" + v3 + " nc=" + v4 + " newRoot=" + v5 + " inTag=" + v6 + " inA=" + v7);
       }
     }
     Marshal.FreeHGlobal(o);
@@ -924,6 +924,9 @@ public static class Runner {
       E.App(lam, lam),
       E.App(lam, E.App(lam, E.Lit(1))),
       E.App(lamBig, E.Lit(2)),
+      E.App(E.Lam(E.Const(0), E.Bvar(0)), E.Lam(E.Const(0), E.Bvar(0))),
+      E.App(E.Lam(E.Const(0), E.Bvar(0)), E.Lit(1)),
+      E.App(E.Lit(1), E.Lam(E.Const(0), E.Bvar(0))),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {

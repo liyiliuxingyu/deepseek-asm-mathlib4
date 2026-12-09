@@ -528,3 +528,29 @@ fuel=4..8: asm 卡在上面那个 16 节点树上，ref 一直是 lam
 
 构造 `App(Lam(Const(0), Bvar0), Lam(Const(0), Bvar0))` 的直接形状测试（与 seed42 里的树一致），
 确认能复现；然后检查 copyNode `.const` 分支对 `levelsOff==0` 的处理。
+## 23. 排除 `Const(0)` 与形状因素；输入日志方案会崩溃（已放弃）
+
+扩展 `ShapeTest`，加入与 seed42 树同形的用例：
+
+```
+case3: App(Lam(Const(0),Bvar0), Lam(Const(0),Bvar0))   -> 31,4,1,6 (128B) OK
+case4: App(Lam(Const(0),Bvar0), Lit(1))                -> 9 OK
+case5: App(Lit(1), Lam(Const(0),Bvar0))                -> 9,31,4,1,6,5 OK
+```
+
+结论：**`Const(0)`（levels 偏移 0）与 `App(lam,lam)` 形状本身都没有问题**——
+直接构造同样的树做 beta 是正确的。差异只在「输入来自上一步的输出缓冲」这一上下文。
+
+尝试在 whnf 每步调用前记录「输入根 tag/a」（写进 ring 的 slot 6/7），asm 会直接崩溃
+（native crash，无法打印异常）。该方案已回退；`ncBeta/ncProj/iotaMiss2` 三个计数器保留
+（可单独查询，不进 ring）。
+
+回退后回归：seed12345 whnf 200/200 ✓。
+
+### 下一轮可行方向
+
+1. 用「原对象上连续多次调用单步 whnf」的方式逐步取树（而不是整个 whnf 循环），
+   这样每步输入都是 C# 可见的、可校验的；
+2. 重点检查 whnf 循环把「上一步输出缓冲」作为输入时，
+   `whnfTblOrig`（表基址）与 `ibase` 的关系——betaT 里读表（findBody）与读树（copyNode）用不同基址，
+   而输出缓冲作为输入时这两者不再相同（`tblOrigBase != ibase`）。

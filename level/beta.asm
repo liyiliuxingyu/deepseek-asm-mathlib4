@@ -2072,10 +2072,6 @@ l_exprWhnfBaT:
         mov     [r10 + r9 + 32], r11
         mov     r11, [rel betaRootVal]
         mov     [r10 + r9 + 40], r11
-        mov     r11, [rel ncBeta]
-        mov     [r10 + r9 + 48], r11
-        mov     r11, [rel ncProj]
-        mov     [r10 + r9 + 56], r11
         inc     qword [rel dbgRingN]
 .no_ring:
         shr     rax, 1
