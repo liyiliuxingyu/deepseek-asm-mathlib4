@@ -43,6 +43,12 @@ cBetaHead: resq 1
 logOn: resq 1
 cCopyTotal: resq 1
 dBrN: resq 1
+dI0: resq 1
+dI1: resq 1
+dI2: resq 1
+dI3: resq 1
+dIPos: resq 1
+dIArg: resq 1
 dBrK: resq 1
 dBrAcc: resq 1
 dBrTag: resq 1
@@ -1432,6 +1438,19 @@ l_exprIotaBaT:
         mov     [rel argN], rdi
         mov     [rel dbgC], rdi
         mov     [rel brPtr], rdi
+        mov     [rel dIArg], rdi
+        lea     rax, [rel iotaFinal]
+        mov     rax, [rax]
+        mov     [rel dI0], rax
+        lea     rax, [rel iotaFinal]
+        mov     rax, [rax + 8]
+        mov     [rel dI1], rax
+        lea     rax, [rel iotaFinal]
+        mov     rax, [rax + 16]
+        mov     [rel dI2], rax
+        lea     rax, [rel iotaFinal]
+        mov     rax, [rax + 24]
+        mov     [rel dI3], rax
         lea     rax, [rel iotaFinal]
         mov     [rel argBase], rax
         ; ---- kernel 风格：先拷 rhs（lambda 包裹），再依次拼 App（跳过 major）----
@@ -1454,6 +1473,7 @@ l_exprIotaBaT:
         add     rax, [rel lzNMinors]
         add     rax, [rel lzNfields]
         mov     [rel brN], rax
+        mov     [rel dIPos], rax
 .iro_apply_loop:
         mov     rax, [rel brK]
         cmp     rax, [rel brPtr]
@@ -2422,6 +2442,30 @@ l_ncBetaV:
         ret
 l_dbgF1V:
         mov     rax, [rel dbgF1]
+        lea     rax, [rax*2+1]
+        ret
+l_dI0V:
+        mov     rax, [rel dI0]
+        lea     rax, [rax*2+1]
+        ret
+l_dI1V:
+        mov     rax, [rel dI1]
+        lea     rax, [rax*2+1]
+        ret
+l_dI2V:
+        mov     rax, [rel dI2]
+        lea     rax, [rax*2+1]
+        ret
+l_dI3V:
+        mov     rax, [rel dI3]
+        lea     rax, [rax*2+1]
+        ret
+l_dIPosV:
+        mov     rax, [rel dIPos]
+        lea     rax, [rax*2+1]
+        ret
+l_dIArgV:
+        mov     rax, [rel dIArg]
         lea     rax, [rax*2+1]
         ret
 l_dBrNV:
