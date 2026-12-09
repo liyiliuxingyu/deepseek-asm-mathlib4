@@ -66,6 +66,7 @@ dbgF4: resq 1
 ncProj: resq 1
 iotaMiss2: resq 1
 curBase: resq 1
+substDepth: resq 1
 dbgA: resq 1
 dbgB: resq 1
 dbgC: resq 1
@@ -458,8 +459,18 @@ copyNode:
         mov     r9, [rel subst]
         test    r9, r9
         jz      .bvar_args
-        test    rax, rax
-        jnz     .bvar_dec
+        mov     r10, [rel substDepth]
+        cmp     rax, r10
+        je      .bvar_hit
+        ja      .bvar_dec
+        ; idx < depth：保持不变
+        mov     rdx, rax
+        mov     rax, 1
+        xor     ecx, ecx
+        xor     r8d, r8d
+        call    emit4
+        jmp     .fin
+.bvar_hit:
         mov     rcx, r9
         mov     rax, [rel subst]
         mov     qword [rel subst], 0
@@ -483,6 +494,13 @@ copyNode:
         mov     rax, [rel ibase]
         mov     [rel dbgC], rax
         mov     rax, [rel dbgA]
+        mov     r11, [rel substDepth]
+        test    r11, r11
+        jz      .bvar_args_go
+        cmp     rax, r11
+        jb      .bvar_emit
+        sub     rax, r11
+.bvar_args_go:
         mov     r10, [rel argN]
         test    r10, r10
         jz      .bvar_emit
@@ -579,9 +597,11 @@ copyNode:
         add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
+        inc     qword [rel substDepth]
         mov     rcx, [rbx+16]
         add     rcx, [rel curBase]
         call    copyNode
+        dec     qword [rel substDepth]
         mov     r13, rax
         mov     rax, [rbx]
         mov     rdx, r12
@@ -598,9 +618,11 @@ copyNode:
         add     rcx, [rel curBase]
         call    copyNode
         mov     r13, rax
+        inc     qword [rel substDepth]
         mov     rcx, [rbx+24]
         add     rcx, [rel curBase]
         call    copyNode
+        dec     qword [rel substDepth]
         mov     r14, rax
         mov     rax, [rbx]
         mov     rdx, r12
@@ -1711,6 +1733,7 @@ l_exprStepBaT:
         mov     qword [rel betaLen], 0
         mov     qword [rel argN], 0
         mov     qword [rel subst], 0
+        mov     qword [rel substDepth], 0
         mov     qword [rel dbgCallN], 0
         mov     qword [rel cBetaHead], 0
         mov     qword [rel cBrCp], 0

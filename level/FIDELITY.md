@@ -918,3 +918,25 @@ majorPos = 4, argN = 5   -> 搴旂敤椤哄簭 [(c1 60), Sort, (c1 71), 3]锛岃
 ### 涓嬩竴杞?
 鍦?iota 鎷疯礉瀹?rhs 鍚庯紝绔嬪埢妫€鏌ヨ緭鍑烘爲閲?lambda 鐨?type/body 鍋忕Щ鏄惁钀藉湪杈撳嚭缂撳啿鍐咃紙鐩稿 obase锛夛紱
 鑻ヨ惤鍦?ibase 鑼冨洿璇存槑鎷疯礉鏃跺瓙鑺傜偣鍋忕Щ娌¤閲嶅畾浣嶏紙copyNode 搴斿啓鐩稿 obase 鐨勫亸绉伙級銆?
+
+## 42. 娣卞害鎰熺煡鏇挎崲钀藉湴锛歝ase8 淇锛屼絾寮曞叆鏂扮殑 bvar 绱㈠紩澶遍厤
+
+瀹炵幇锛堜笌姝ゅ墠绗?13 杞悓鎬濊矾锛屼絾杩欐鍏堜慨濂戒簡 argN/subst 閲嶇疆绛夊墠缃?bug锛夛細
+
+- `substDepth` 鍏ㄥ眬锛宻tepT 鍏ュ彛娓呴浂锛?- lam/forallE 鐨?body銆乴etE 鐨?body 鍦?depth+1 涓嬫嫹璐濓紱
+- `bvar` 鏇挎崲锛歚i < depth` 涓嶅彉銆乣i == depth` 鏇挎崲銆乣i > depth` 鍑忎竴锛?- argN 璺緞鍚屾牱鍏堟寜 depth 璋冩暣銆?
+### 缁撴灉
+
+```
+seed12345 n=9 鍏ㄩ儴閫氳繃锛坈ase8 淇 鉁擄級
+浣嗗嚭鐜版柊鐨勫け閰嶏細
+  n=200 -> 绗竴涓け璐ュ湪 case 10
+  seed42 -> case 2 澶辫触
+  seed1  -> case 18 澶辫触
+鏂板け閰嶇壒寰侊細gotTags 涓?expTags 瀹屽叏涓€鑷达紝浣嗗瓧鑺備笉鍚?-> 鏌愪釜 bvar 鐨?*涓嬫爣**宸竴
+```
+
+澶辫触鐢ㄤ緥锛歚(let (((c10 (let c3)) (c20 c3)) (...) ))`锛宔xp = `((c20 v1) (let c3))`銆?鍗?zeta(let) 鏇挎崲 + 鍐呴儴 binder 鐨?bvar 娣卞害澶勭悊浠嶆湁鍋忓樊銆?
+### 涓嬩竴杞?
+閽堝璇?letE 鐢ㄤ緥鏋勯€犳渶灏忓舰鐘舵祴璇曪紙let 鍊?+ 鍐呴儴 lambda 寮曠敤 let 鍙橀噺锛夛紝
+瀵圭収 asm 涓?REF 鐨?bvar 涓嬫爣锛屼慨姝?depth 璇箟锛堟€€鐤戯細绫诲瀷鍩熸槸鍚︿篃搴?depth+1锛?鎴?argN 璺緞涓嶅簲鍋?depth 鍋忕Щ锛夈€?
