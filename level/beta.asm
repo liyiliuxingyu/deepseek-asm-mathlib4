@@ -39,6 +39,11 @@ recFound: resq 1
 ncBeta: resq 1
 dbgF1: resq 1
 dbgCallN: resq 1
+cBetaHead: resq 1
+cBrCp: resq 1
+cBrStrip: resq 1
+cBrDone: resq 1
+cBetaFallback: resq 1
 dbgCallOff: resq 16
 dbgCallTag: resq 16
 dbgF2: resq 1
@@ -1585,6 +1590,11 @@ l_exprStepBaT:
         mov     qword [rel noCopy], 0
         mov     qword [rel betaLen], 0
         mov     qword [rel dbgCallN], 0
+        mov     qword [rel cBetaHead], 0
+        mov     qword [rel cBrCp], 0
+        mov     qword [rel cBrStrip], 0
+        mov     qword [rel cBrDone], 0
+        mov     qword [rel cBetaFallback], 0
         push    rbx
         push    r12
         push    r13
@@ -1886,7 +1896,7 @@ l_exprStepBaT:
         jmp     .out
 .beta_head:
         ; 多参数/嵌套 lambda 的 betaRev（对齐 Lean 的 Expr.betaRev）
-        mov     qword [rel dbgF3], 1
+        inc     qword [rel cBetaHead]
         cmp     qword [r13], 5
         jne     .beta
         mov     rax, [rel spineN]
@@ -1913,7 +1923,7 @@ l_exprStepBaT:
         jmp     .br_cp
 .br_cp_done:
         ; r = copy(body(headLam), subst=arg0)
-        mov     qword [rel dbgF4], 2
+        inc     qword [rel cBrCp]
         mov     [rel curBase], r14
         mov     rcx, [r12+16]
         add     rcx, r14
@@ -1928,6 +1938,7 @@ l_exprStepBaT:
         mov     [rel brAcc], rax
         mov     qword [rel brK], 1
 .br_strip:
+        inc     qword [rel cBrStrip]
         mov     rax, [rel brK]
         cmp     rax, [rel brN]
         jae     .br_done
@@ -1968,6 +1979,7 @@ l_exprStepBaT:
         inc     qword [rel brK]
         jmp     .br_apply
 .br_done:
+        inc     qword [rel cBrDone]
         mov     rax, [rel brAcc]
         mov     qword [rel stepKind], 4
         mov     [rel betaRootVal], rax
@@ -1975,6 +1987,7 @@ l_exprStepBaT:
         lea     rax, [rax*2+1]
         jmp     .out
 .beta:
+        inc     qword [rel cBetaFallback]
         mov     rcx, r14
         sub     rcx, 24
         mov     rdx, r13
@@ -2268,6 +2281,26 @@ l_ncBetaV:
         ret
 l_dbgF1V:
         mov     rax, [rel dbgF1]
+        lea     rax, [rax*2+1]
+        ret
+l_cBetaHeadV:
+        mov     rax, [rel cBetaHead]
+        lea     rax, [rax*2+1]
+        ret
+l_cBrCpV:
+        mov     rax, [rel cBrCp]
+        lea     rax, [rax*2+1]
+        ret
+l_cBrStripV:
+        mov     rax, [rel cBrStrip]
+        lea     rax, [rax*2+1]
+        ret
+l_cBrDoneV:
+        mov     rax, [rel cBrDone]
+        lea     rax, [rax*2+1]
+        ret
+l_cBetaFallbackV:
+        mov     rax, [rel cBetaFallback]
         lea     rax, [rax*2+1]
         ret
 l_dbgCallNV:
