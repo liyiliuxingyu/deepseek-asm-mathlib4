@@ -1135,7 +1135,7 @@ findRecPtr:
         jne     .frp_no
         cmp     qword [rbx+8], rcx
         je      .frp_yes
-        mov     rbx, [rbx+40]
+        mov     rbx, [rbx+56]
         add     rbx, [rel tblOrigBase]
         jmp     .frp_loop
 .frp_yes:
@@ -1206,7 +1206,7 @@ l_exprIotaBaT:
         test    rax, rax
         jz      .iro_nocopy
         mov     r15, rax
-        mov     rcx, [r15+24]
+        mov     rcx, [r15+40]
         cmp     rcx, r12
         jae     .iro_nocopy
         mov     rax, r12
@@ -1235,7 +1235,7 @@ l_exprIotaBaT:
         jne     .iro_nocopy
         mov     r8, [rbx+8]
         mov     [rel lzCtorName], r8
-        mov     rbx, [r15+32]
+        mov     rbx, [r15+48]
         add     rbx, [rel tblOrigBase]
 .iro_rules:
         test    rbx, rbx

@@ -252,8 +252,11 @@ public static class Runner {
     int rule1 = pos; pos += 40;
     ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
-    int rec = pos; pos = ENC.Node(d, pos, 50, 10, 0, 0); pos = ENC.Node(d, pos, rule1, 0, 0, 0);
-    pos = rec + 48;
+    int rec = pos; pos += 64;
+    SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
+    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 0);
+    SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
+    pos = rec + 64;
     int hdr = pos;
     pos = ENC.Node(d, pos, 60, body, ctor1, rec);
     Array.Resize(ref d, pos);
@@ -480,8 +483,11 @@ public static class Runner {
     int rule1 = pos; pos += 40;
     ENC.Node(d, rule2, 51, 30, 1, b1r); SetQ(d, rule2 + 32, 0);
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
-    int rec = pos; pos = ENC.Node(d, pos, 50, 10, 0, 0); pos = ENC.Node(d, pos, rule1, 0, 0, 0);
-    pos = rec + 48;
+    int rec = pos; pos += 64;
+    SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
+    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 0);
+    SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
+    pos = rec + 64;
     pos = ENC.Node(d, pos, 60, body, ctor1, rec);
     Array.Resize(ref d, pos);
     return d;

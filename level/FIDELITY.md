@@ -144,3 +144,28 @@ asm 的 stepT 在 core（beta/zeta/iota/proj）之后、delta 之前加入 **Nat
 - **T6**：实现 transparency 三档 + reducibility hint；
 - **T7**：递归深度上限对齐 `maxRecDepth`；
 - **T8**：fvar let-decl（zeta-delta）与 mvar 赋值。
+
+## 10. 表格式 v2（本轮，为 T3 真实环境导出做准备）
+
+原 rec 节点 48 字节只有 `nparams / majorIdx / rules / next`，不足以表达 Lean 的
+`RecursorVal`（还有 nmotives、nminors）。本轮改为 **64 字节**：
+
+```
+rec (64B):  +0 tag=50 | +8 name | +16 nparams | +24 nmotives | +32 nminors
+            +40 majorIdx | +48 rules | +56 next
+```
+
+同步改动：
+
+- asm：`findRecPtr` 的 next 偏移 +40 → +56；`iotaT` 的 majorIdx +24 → +40、rules +32 → +48；
+- C#：Build/Build2 的 rec 写入改为新布局；
+- 验证：seed 12345/1/42 × 200 例 whnf 与 lazy2 全过（合成表 nmotives=nminors=0，行为不变）。
+
+### T3 下一步（真实环境导出）
+
+1. Lean 侧导出 `ConstantInfo`：def 的 body Expr、rec 的 (nparams,nmotives,nminors,majorIdx,rules)、
+   ctor 的 nparams，用本格式写入同一缓冲；
+2. iotaArgs 需要按 **Lean 的规则 rhs 绑定顺序** 构造：
+   `[params, motives, minors, fields, major, extra]`
+   （当前实现是 `[major 实参..., root 实参...]`，在 nmotives=nminors=0 时两者一致）；
+3. 测试：先用合成“带 motives/minors 的递归子”验证顺序，再接真实 `Nat.rec`/`List.rec`。
