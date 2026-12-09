@@ -1171,3 +1171,28 @@ root = App(proj0(App(App(const511226450, lam), lit3)), App(Nat.succ, Nat.zero))
 ### 涓嬩竴杞?
 1. 浠?t3_export.out.txt 閲屽彇 NAME 琛紝纭 const 511226450 / 937059972 鏄摢涓父閲忥紱
 2. 瀵?case1 鍋氶€?fuel 鍏蜂綋鏍?dump锛堣妭鐐圭骇锛夛紝瀹氫綅绗竴娆″嚭鐜?proj 鐨勬楠ゃ€?
+
+## 56. 瀵煎嚭鍣ㄥ姞鍏?NAME 琛岋紝鐪熷疄鐜甯搁噺鍚嶅叏閮ㄧ‘璁?
+`t3_export.lean` 鐜板湪瀵规瘡涓闂埌鐨勫父閲忚緭鍑?`NAME <hash> <鍚嶅瓧>`銆傞噸鏂板鍑猴紙buf 浠嶄负 29248 瀛楄妭锛夛細
+
+```
+Nat.add=700045037     Nat.mul=700253204     Nat.brecOn=642703752
+Nat.add._f=937059972  Nat.mul._f=915415893  Nat.brecOn.go=511226450
+Nat.below=769695826   Nat.add.match_1=353709689  Nat.mul.match_1=412905872
+Nat.rec=700336904     Nat.casesOn=384089245
+ctor: Nat.zero=762120591 Nat.succ=746656553 PProd.mk=406915426 PUnit.unit=727212079 OfNat.mk=929397813
+Nat=1351381  PProd=741811794  PUnit=752982835  OfNat=496150261
+OfNat.ofNat=423310154  instOfNatNat=773712377
+```
+
+### 鐪熷疄鐜 stuck 椤圭殑鐪熸鍚箟
+
+涔嬪墠瑙ｇ爜鐨?stuck 椤规槸锛?
+```
+root = App(proj0(App(App(Nat.brecOn.go, lam), lit3) ...), App(Nat.succ, Nat.zero))
+```
+
+`Nat.brecOn.go` 鏄?*鍑芥暟**锛坉ef锛夛紝瀵瑰畠鍋?proj 鑷劧鍗′綇鈥斺€旇鏄?*涓婃父鐨?delta/beta 宸茬粡鎶婂弬鏁伴厤閿?*锛?鎶婃湰璇ユ槸 `PProd.mk` 鐨勪綅缃崲鎴愪簡 `Nat.brecOn.go` 鐨勫簲鐢ㄣ€?
+### 涓嬩竴杞?
+鍚堟垚琛ㄧ己灏戙€屽ぇ body + proj / PProd銆嶇殑 def锛堢湡瀹炵幆澧冩湁 Nat.below / Nat.brecOn.go / Nat.add._f锛夈€?缁欏悎鎴愯鏂欏姞涓€涓?`defA = fun x => PProd.fst (PProd.mk x lit)` 褰㈡€佺殑琛ㄩ」涓庡搴旂敤渚嬶紝
+鍏堣鍚堟垚璇枡澶嶇幇鍚岀被澶遍厤锛屽啀淇?delta/proj 鐨勭湡瀹炶涔夈€?

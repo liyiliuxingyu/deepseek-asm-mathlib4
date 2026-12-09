@@ -75,6 +75,7 @@ def main : IO Unit := do
     qi := qi + 1
     if seen.contains n then continue
     seen := seen.insert n
+    out := out.push s!"NAME {nameHash n} {n}"
     match env.find? n with
     | some (.defnInfo v) =>
       let (b1, r) := encExpr b v.value
