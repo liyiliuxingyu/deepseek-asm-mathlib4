@@ -916,6 +916,36 @@ public static class Runner {
     return sb.ToString();
   }
 
+  public static string ShapeFuel(byte[] blob, int whnfOff, int rootOff, int byteOff, int ringNOff, int ringIOff, int caseIdx, int maxFuel) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    Fn1 rn = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, ringNOff), typeof(Fn1));
+    Fn1 ri = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, ringIOff), typeof(Fn1));
+    E lam = E.Lam(E.Const(0), E.App(E.Bvar(0), E.Bvar(0)));
+    E lamS = E.Lam(E.Const(0), E.Bvar(0));
+    E[] es = new E[] { E.App(lam, lam), E.App(lam, E.Lit(7)), E.App(lam, lamS), E.App(lam, E.App(lam, E.Lit(1))) };
+    E e = es[caseIdx];
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length + 300000);
+    for (int k = 0; k < 24 + d.Length + 300000; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    var sb = new StringBuilder();
+    sb.AppendLine("expr: " + Show(e));
+    for (int fuel = 1; fuel <= maxFuel; fuel++) {
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 30 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      sb.AppendLine("fuel=" + fuel + " asmLen=" + len + " expTags=" + Tags(REF.Whnf(e, fuel)) + " asmTags=" + got);
+      long rnN = (long)(rn(0) >> 1);
+      var ring = new StringBuilder();
+      for (int k = 0; k < rnN; k++)
+        ring.Append("[" + (long)(ri((ulong)(((k * 8 + 1) << 1) | 1)) >> 1) + ":" + (long)(ri((ulong)(((k * 8 + 2) << 1) | 1)) >> 1) + ">r" + (long)(ri((ulong)(((k * 8 + 5) << 1) | 1)) >> 1) + " blen" + (long)(ri((ulong)(((k * 8 + 6) << 1) | 1)) >> 1) + "] ");
+      sb.AppendLine("   ring(root:ret>newRoot blen): " + ring);
+    }
+    Marshal.FreeHGlobal(o);
+    return sb.ToString();
+  }
+
   public static string ShapeTest(byte[] blob, int whnfOff, int rootOff, int byteOff) {
     Init(blob, whnfOff, rootOff, byteOff, 0);
     E lam = E.Lam(E.Const(3), E.Bvar(0));

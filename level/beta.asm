@@ -1564,6 +1564,7 @@ l_exprStepBaT:
         mov     [rel pRootOff], rcx
 .no_dbg2:
         mov     qword [rel noCopy], 0
+        mov     qword [rel betaLen], 0
         push    rbx
         push    r12
         push    r13
@@ -2072,6 +2073,8 @@ l_exprWhnfBaT:
         mov     [r10 + r9 + 32], r11
         mov     r11, [rel betaRootVal]
         mov     [r10 + r9 + 40], r11
+        mov     r11, [rel betaLen]
+        mov     [r10 + r9 + 48], r11
         inc     qword [rel dbgRingN]
 .no_ring:
         shr     rax, 1

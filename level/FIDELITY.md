@@ -577,3 +577,28 @@ case7: App(Lam(c0, App(bvar0, bvar0)), Lam(c0, App(bvar0, bvar0)))
 
 这是目前为止**最干净的最小复现**（不需要 proj/iota/真实环境），下一轮直接用它对 `copyNode`
 的 `.bvar` subst 分支做逐步检查（尤其注意同一实参第二次替换时的 `subst`/`curBase` 状态）。
+## 25. 修复：stepT 入口没有重置 betaLen（导致输出跨步累加）
+
+用 ring 记录每步结果长度后发现：omega 例子的每步输出长度是 **416 → 832 → 1248 → ...**，
+即输出在缓冲区里**跨步累加**，root 偏移也随之越界。
+
+根因：只有各个子函数（betaT/iotaT/projT）在入口把 `betaLen` 清 0，
+**stepT 自己的「nocopy」等直接输出路径没有清**，于是上一步的残留长度把输出拼在后面。
+
+修复：在 stepT 入口加 `mov qword [rel betaLen], 0`。
+
+效果：
+
+```
+omega 例子 fuel=1..4：asmLen 恒为 416，tags 与参照完全一致 ✓
+回归 seed=12345 whnf 200/200 ✓
+回归 seed=1     whnf 200/200 ✓
+seed=42 仍 1 例失败，但症状前移：
+  asm=31,4,31,4,1,6,6 (224)  exp=31,4,1,6 (128)
+  （多了一层 lam，说明第 3 步 beta 的实参/body 取错）
+```
+
+### 下一轮
+
+seed42 第 86 例现在只差「多一层 lam」：检查 betaT `.app_lam` 取 body（[fn+16]）
+与实参（[root+16]）在**输入是上一步输出缓冲**时是否指向了正确节点。
