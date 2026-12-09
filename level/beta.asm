@@ -1621,7 +1621,7 @@ l_exprStepBaT:
         mov     rbx, [rcx+8]
         cmp     rbx, 51
         jb      .no_nat
-        cmp     rbx, 62
+        cmp     rbx, 64
         ja      .no_nat
         mov     rcx, [rax+16]
         add     rcx, r14
@@ -1655,9 +1655,39 @@ l_exprStepBaT:
         je      .nat_xor
         cmp     rbx, 61
         je      .nat_shl
+        cmp     rbx, 62
+        je      .nat_shr
+        cmp     rbx, 63
+        je      .nat_gcd
+        ; 64: Nat.pow（仅 64 位可容纳的小情形）
+        mov     rcx, r13
+        mov     rdx, 1
+        test    rcx, rcx
+        jz      .nat_emit
+.nat_pow_loop:
+        imul    rdx, r12
+        dec     rcx
+        jnz     .nat_pow_loop
+        jmp     .nat_emit
+.nat_shr:
         mov     rcx, r13
         mov     rdx, r12
         shr     rdx, cl
+        jmp     .nat_emit
+.nat_gcd:
+        mov     rcx, r12
+        mov     rdx, r13
+.nat_gcd_loop:
+        test    rdx, rdx
+        jz      .nat_gcd_done
+        mov     rax, rcx
+        xor     edx, edx
+        div     r13
+        mov     rcx, r13
+        mov     r13, rdx
+        jmp     .nat_gcd_loop
+.nat_gcd_done:
+        mov     rdx, rcx
         jmp     .nat_emit
 .nat_add:
         mov     rdx, r12

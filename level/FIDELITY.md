@@ -135,7 +135,11 @@ asm 的 stepT 在 core（beta/zeta/iota/proj）之后、delta 之前加入 **Nat
 | 56–57 | beq/ble | 结果为 Bool 常量（const id 70=true / 71=false，带 nil levels） |
 | 58–62 | land/lor/xor/shiftLeft/shiftRight | lit×lit → lit |
 
-未实现：`Nat.pow`（Lean 用专门的 reducePow，大数）、`Nat.gcd`——已在文档标注为未覆盖。
+| 63 | Nat.gcd | 欧几里得循环 |
+| 64 | Nat.pow | 64 位内可容纳的小情形（base≤20, exp≤10）；**溢出情形不保证与 Lean 大整数一致**，语料已限制 |
+
+至此 `reduceNat?` 列出的全部运算（succ/add/sub/mul/div/mod/pow/gcd/beq/ble/land/lor/xor/shl/shr）都有对应实现，
+唯一限制是 `pow` 只用 64 位（Lean 是任意精度）。差分 3 seed × 200 通过。
 生成器与参照实现同步加入这些形态，差分 6 个 seed × 200 例全过。
 
 ### 由此更新的工作项
@@ -201,3 +205,38 @@ asm 的 iotaArgs 应为 `[p, M, m0, f0, f1, major]`（索引 0..5），rule 取 
 1. Lean 侧导出 `ConstantInfo`：def 的 body Expr、rec 的 (nparams,nmotives,nminors,majorIdx,rules)、
    ctor 的 nparams，用本格式写入同一缓冲；
 2. 接真实 `Nat.rec`/`List.rec` 的规则 rhs。
+
+## 11. 真实 Lean 环境探针成功（本轮，T3 关键一步）
+
+脚本 `t3_probe.lean`（`import Lean.Meta.WHNF` + `importModules`）**456 秒**跑通，
+拿到真实 `ConstantInfo`（env 有 69948 个常量）：
+
+| 常量 | Lean 实际数据 |
+|---|---|
+| `Nat` | induct nparams=0, ctors=2 |
+| `Nat.zero` / `Nat.succ` | ctor：nparams=0，nfields=0 / 1 |
+| `Nat.add` | defn，levelParams=0（类型里带 mdata） |
+| `Nat.rec` | **nparams=0, nmotives=1, nminors=2, majorIdx=3, rules=2** |
+| `List` | induct nparams=1, ctors=2 |
+| `List.cons` / `List.nil` | ctor：nparams=1，nfields=2 / 0 |
+| `List.rec` | **nparams=1, nmotives=1, nminors=2, majorIdx=4, rules=2** |
+| `Bool` / `Bool.true` / `Bool.false` | induct nparams=0；ctor nfields=0 |
+
+这些数值与我们的表格式 v2（rec 64B 带 nmotives/nminors/majorIdx）**完全对得上**；
+也再次确认 mdata 必须擦除（类型里出现 `[mdata borrowed:1 Nat]`）。
+
+### T3 导出格式（下一轮实现）
+
+Lean 侧把**所有需要导出的 Expr 编码进同一个缓冲**，输出：
+
+```
+BUFFER <hex>
+NAME <id> <name>
+DEF  <nameId> <root>
+CTOR <nameId> <nparams> <nfields>
+REC  <nameId> <nparams> <nmotives> <nminors> <majorIdx>
+RULE <recNameId> <ctorNameId> <nfields> <root>
+```
+
+C# 侧把 BUFFER 字节原样嵌入，再追加 body/ctor/rec/rule/header 节点
+（偏移都相对缓冲基址，正好与 asm 的 `tblOrigBase` 约定一致）。

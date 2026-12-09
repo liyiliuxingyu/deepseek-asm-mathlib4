@@ -88,6 +88,8 @@ public static class REF {
         case 60: return E.Lit(a ^ b);
         case 61: return E.Lit(a << (int)b);
         case 62: return E.Lit(a >> (int)b);
+        case 63: { long x = a, y = b; while (y != 0) { long t = x % y; x = y; y = t; } return E.Lit(x); }
+        case 64: { long acc = 1; for (long i = 0; i < b; i++) acc *= a; return E.Lit(acc); }
       }
     }
     return null;
