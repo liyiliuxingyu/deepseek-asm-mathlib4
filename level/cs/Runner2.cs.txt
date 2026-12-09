@@ -163,12 +163,23 @@ public static class REF {
     }
     return null;
   }
-  public static E Subst(E body, E arg) {
-    if (body.Tag == 1) { if (body.A == 0) return arg; return E.Bvar(body.A - 1); }
-    if (body.Tag == 5) return E.App(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg));
-    if (body.Tag == 6) return E.Lam(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg));
-    if (body.Tag == 8) return E.Let(Subst(body.Kids[0], arg), Subst(body.Kids[1], arg), Subst(body.Kids[2], arg));
-    if (body.Tag == 11) return E.Proj(body.B, Subst(body.Kids[0], arg));
+  public static E Subst(E body, E arg) { return SubstD(body, arg, 0); }
+  public static E SubstD(E body, E arg, int depth) {
+    if (body.Tag == 1) {
+      if (body.A == depth) return arg;
+      if (body.A > depth) return E.Bvar(body.A - 1);
+      return body;
+    }
+    if (body.Tag == 5) return E.App(SubstD(body.Kids[0], arg, depth), SubstD(body.Kids[1], arg, depth));
+    if (body.Tag == 6) return E.Lam(SubstD(body.Kids[0], arg, depth), SubstD(body.Kids[1], arg, depth + 1));
+    if (body.Tag == 7) { var x = new E(7); x.Kids = new E[] { SubstD(body.Kids[0], arg, depth), SubstD(body.Kids[1], arg, depth + 1) }; return x; }
+    if (body.Tag == 8) { var x = new E(8); x.Kids = new E[] { SubstD(body.Kids[0], arg, depth), SubstD(body.Kids[1], arg, depth), SubstD(body.Kids[2], arg, depth + 1) }; return x; }
+    if (body.Tag == 11) return E.Proj(body.B, SubstD(body.Kids[0], arg, depth));
+    if (body.Kids != null) {
+      var arr = new E[body.Kids.Length];
+      for (int i = 0; i < arr.Length; i++) arr[i] = SubstD(body.Kids[i], arg, depth);
+      var x = new E(body.Tag); x.A = body.A; x.B = body.B; x.Kids = arr; return x;
+    }
     return body;
   }
 }
@@ -343,6 +354,10 @@ public static class Runner {
           for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
           sb.AppendLine("  gotTags=" + gs);
           sb.AppendLine("  expTags=" + es);
+          for (int k = 0; k + 32 <= (int)len && k < 16 * 32; k += 32)
+            sb.AppendLine("   G" + k + ": " + got[k] + " a=" + Rd8(got, k + 8) + " b=" + Rd8(got, k + 16) + " c=" + Rd8(got, k + 24));
+          for (int k = 0; k + 32 <= ep && k < 16 * 32; k += 32)
+            sb.AppendLine("   E" + k + ": " + ed[k] + " a=" + Rd8(ed, k + 8) + " b=" + Rd8(ed, k + 16) + " c=" + Rd8(ed, k + 24));
           first = sb.ToString();
         }
       }
