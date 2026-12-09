@@ -986,4 +986,56 @@ public static class Runner {
     Marshal.FreeHGlobal(o); Marshal.FreeHGlobal(o2);
     return sb.ToString();
   }
+
+  public static string FuelCompare(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    var sb = new StringBuilder();
+    sb.AppendLine("expr: " + Show(e));
+    for (int fuel = 1; fuel <= 8; fuel++) {
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      var got = new StringBuilder();
+      for (int t = 0; t < (int)len && t < 24 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
+      E rf2 = REF.Whnf(e, fuel);
+      string a = got.ToString(); string b = Tags(rf2) + ",";
+      sb.AppendLine("fuel=" + fuel + (a == b ? " SAME" : " DIFF") + "\n  asm=" + a + "\n  ref=" + b);
+    }
+    Marshal.FreeHGlobal(o);
+    return sb.ToString();
+  }
+
+  public static string StepOnTree(byte[] blob, int whnfOff, int rootOff, int byteOff, int stepOff, int betaByteOff, int betaRootOff, int seed, int index) {
+    Init(blob, whnfOff, rootOff, byteOff, 0, stepOff, betaByteOff);
+    Fn1 br = (Fn1)Marshal.GetDelegateForFunctionPointer(IntPtr.Add(codeBase, betaRootOff), typeof(Fn1));
+    GEN.Seed(seed);
+    E e = null; for (int i = 0; i <= index; i++) e = GEN.Gen(3);
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    ulong len2 = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)((2 << 1) | 1)) >> 1;
+    long root2 = (long)(rf(1) >> 1);
+    byte[] t2 = new byte[len2];
+    for (int k = 0; k < (int)len2; k++) t2[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+    IntPtr o2 = Marshal.AllocHGlobal(24 + d.Length + 64);
+    for (int k = 0; k < 24 + d.Length + 64; k++) Marshal.WriteByte(o2, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o2, 24), d.Length);
+    Marshal.Copy(t2, 0, IntPtr.Add(o2, 24), (int)len2);
+    var sb = new StringBuilder();
+    sb.AppendLine("tree: len=" + len2 + " root=" + root2);
+    ulong rlen = stepFn(o2, (ulong)((root2 << 1) | 1), (ulong)((tbl << 1) | 1)) >> 1;
+    long nr = (long)(br(1) >> 1);
+    var got = new StringBuilder();
+    for (int t = 0; t < (int)rlen && t < 20 * 32; t += 32) got.Append(((long)(bb((ulong)((t << 1) | 1)) >> 1))).Append(',');
+    sb.AppendLine("step result: len=" + rlen + " root=" + nr + " tags=" + got);
+    Marshal.FreeHGlobal(o); Marshal.FreeHGlobal(o2);
+    return sb.ToString();
+  }
 }

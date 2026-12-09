@@ -504,3 +504,27 @@ const 的 name 在 `emit4` 时是否被错误覆盖（例如 `r12` 被 levels �
 
 给隔离测试加 stepKind 输出，并对比「原对象继续」与「复制到新对象继续」两条路径，
 确认隔离测试的可信度；然后用 whnf 在原对象上以 fuel=3/4 直接对照 ref 的逐步结果。
+## 22. 逐 fuel 精确对照：分歧从第 3 步开始
+
+新增 `Runner.FuelCompare`（同一原对象上跑 fuel=1..8，和 `REF.Whnf(e, fuel)` 对齐比较）：
+
+```
+fuel=1: SAME（对比字符串少了尾逗号导致误报 DIFF，实际一致）
+fuel=2: SAME（31,4,1,6,31,4,1,6,5）
+fuel=3: DIFF
+  asm=31,4,9,5,31,4,25,20,21,31,4,31,4,1,6,6     (16 nodes)
+  ref=31,4,1,6                                    (lam，4 nodes)
+fuel=4..8: asm 卡在上面那个 16 节点树上，ref 一直是 lam
+```
+
+即：**前两步完全一致，第 3 步（对 App(lam,lam) 的 beta）走了异常路径**。
+
+**注意**：直接构造 `App(Lam(Const(3),Bvar0), ...)` 的形状测试是**对的**（128 字节 lam）。
+差别只在「输入是上一步输出树、lam 类型是 `Const(0)`（levels 偏移为 0）」——
+也就是说 beta 在 *输出缓冲作为输入* 时，对 `Const(0)`（其 levels 子节点偏移恰为 0）
+的拷贝基址处理有问题（`curBase` 与「偏移 0」的歧义）。
+
+### 下一轮
+
+构造 `App(Lam(Const(0), Bvar0), Lam(Const(0), Bvar0))` 的直接形状测试（与 seed42 里的树一致），
+确认能复现；然后检查 copyNode `.const` 分支对 `levelsOff==0` 的处理。
