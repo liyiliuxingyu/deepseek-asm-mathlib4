@@ -161,11 +161,29 @@ rec (64B):  +0 tag=50 | +8 name | +16 nparams | +24 nmotives | +32 nminors
 - C#：Build/Build2 的 rec 写入改为新布局；
 - 验证：seed 12345/1/42 × 200 例 whnf 与 lazy2 全过（合成表 nmotives=nminors=0，行为不变）。
 
+### iota 绑定顺序已按 Lean 对齐（本轮完成）
+
+asm 的 `iotaT` 现在按 **Lean 内核的规则 rhs 绑定顺序** 构造参数：
+
+```
+[params, motives, minors, fields, major, extra]
+```
+
+其中：
+
+- `params/motives/minors` 取自 **root 的实参**（first-to-last 顺序）；
+- `fields` 取自 **major 的实参**（跳过前 nparams 个）；
+- `major` 是 root 实参中索引 `majorIdx` 的那一个（Lean 约定 `majorIdx = nparams+nmotives+nminors`）；
+- `extra` 是 major 之后的实参。
+
+C# 参照与生成器同步改为 Lean 应用形状（params 出现在 rec 应用的最前面，
+major 内部实参是 `[params..., fields...]`），rec 节点 majorIdx=2。
+
+验证：seed 12345/1/2/3/42/777 × 200 例，whnf 与 lazy2 全过；fuzz 3000 例 0 崩溃。
+
 ### T3 下一步（真实环境导出）
 
 1. Lean 侧导出 `ConstantInfo`：def 的 body Expr、rec 的 (nparams,nmotives,nminors,majorIdx,rules)、
    ctor 的 nparams，用本格式写入同一缓冲；
-2. iotaArgs 需要按 **Lean 的规则 rhs 绑定顺序** 构造：
-   `[params, motives, minors, fields, major, extra]`
-   （当前实现是 `[major 实参..., root 实参...]`，在 nmotives=nminors=0 时两者一致）；
-3. 测试：先用合成“带 motives/minors 的递归子”验证顺序，再接真实 `Nat.rec`/`List.rec`。
+2. 先用合成“带 motives/minors 的递归子”验证新顺序（nmotives/nminors > 0）；
+3. 再接真实 `Nat.rec`/`List.rec`。

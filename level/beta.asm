@@ -61,6 +61,10 @@ lzTblOrig: resq 1
 lzCtorName: resq 1
 lzNparams: resq 1
 lzNfields: resq 1
+lzNMotives: resq 1
+lzNMinors: resq 1
+        align 8
+iotaFinal: resq 64
 stepKind: resq 1
 lzApprox: resq 1
 dqA: resq 1
@@ -1206,6 +1210,10 @@ l_exprIotaBaT:
         test    rax, rax
         jz      .iro_nocopy
         mov     r15, rax
+        mov     rax, [r15+24]
+        mov     [rel lzNMotives], rax
+        mov     rax, [r15+32]
+        mov     [rel lzNMinors], rax
         mov     rcx, [r15+40]
         cmp     rcx, r12
         jae     .iro_nocopy
@@ -1261,52 +1269,107 @@ l_exprIotaBaT:
         add     rax, [rel lzNfields]
         cmp     rax, r10
         jne     .iro_nocopy
+        ; root 实参数必须 >= nparams + nmotives + nminors + 1（major）
+        mov     rax, [rel lzNparams]
+        add     rax, [rel lzNMotives]
+        add     rax, [rel lzNMinors]
+        inc     rax
+        cmp     rax, r12
+        ja      .iro_nocopy
         mov     rax, [rbx+24]
         add     rax, [rel tblOrigBase]
         mov     [rel ruleRhs], rax
         mov     [rel dbgB], rax
         inc     qword [rel recHits]
-        ; 反转 iotaArgs[0..r10-1]
+        ; ---- 按 Lean 的规则 rhs 绑定顺序构造 iotaFinal ----
+        ; [params, motives, minors, fields, major, extra]
+        ; 先把 spineArgs 与 major 实参都反转为 first-to-last 顺序
+        xor     rax, rax
+        mov     rdx, r12
+        dec     rdx
+        lea     r11, [rel spineArgs]
+.iro_rev_root:
+        cmp     rax, rdx
+        jae     .iro_rev_root_done
+        mov     rcx, [r11 + rax*8]
+        mov     rbx, [r11 + rdx*8]
+        mov     [r11 + rax*8], rbx
+        mov     [r11 + rdx*8], rcx
+        inc     rax
+        dec     rdx
+        jmp     .iro_rev_root
+.iro_rev_root_done:
         xor     rax, rax
         mov     rdx, r10
         dec     rdx
-.iro_rev:
-        cmp     rax, rdx
-        jae     .iro_rev_done
         lea     r9, [rel iotaArgs]
+.iro_rev_maj:
+        cmp     rax, rdx
+        jae     .iro_rev_maj_done
         mov     rcx, [r9 + rax*8]
-        mov     r8,  [r9 + rdx*8]
-        mov     [r9 + rax*8], r8
+        mov     rbx, [r9 + rdx*8]
+        mov     [r9 + rax*8], rbx
         mov     [r9 + rdx*8], rcx
         inc     rax
         dec     rdx
-        jmp     .iro_rev
-.iro_rev_done:
-        ; 追加 root 实参（逆序）
+        jmp     .iro_rev_maj
+.iro_rev_maj_done:
         lea     r11, [rel spineArgs]
         lea     r9,  [rel iotaArgs]
-        xor     rax, rax
-.iro_rapp:
-        cmp     rax, r12
-        jae     .iro_rapp_done
-        mov     rcx, r12
-        sub     rcx, rax
-        dec     rcx
-        mov     rcx, [r11 + rcx*8]
-        mov     rdx, r10
-        add     rdx, rax
-        mov     [r9 + rdx*8], rcx
-        inc     rax
-        jmp     .iro_rapp
-.iro_rapp_done:
-        mov     rax, r10
-        add     rax, r12
-        mov     [rel argN], rax
-        mov     [rel dbgC], rax
-        lea     rax, [rel iotaArgs]
+        lea     r8,  [rel iotaFinal]
+        xor     rdi, rdi                ; k
+        ; params + motives + minors = spineArgs[0 .. nparams+nmotives+nminors)
+        mov     rsi, [rel lzNparams]
+        add     rsi, [rel lzNMotives]
+        add     rsi, [rel lzNMinors]
+        xor     rcx, rcx
+.iro_cp_head:
+        cmp     rcx, rsi
+        jae     .iro_cp_head_done
+        mov     rax, [r11 + rcx*8]
+        mov     [r8 + rdi*8], rax
+        inc     rdi
+        inc     rcx
+        jmp     .iro_cp_head
+.iro_cp_head_done:
+        ; fields = majorArgs[nparams .. r10)
+        mov     rcx, [rel lzNparams]
+.iro_cp_fields:
+        cmp     rcx, r10
+        jae     .iro_cp_fields_done
+        mov     rax, [r9 + rcx*8]
+        mov     [r8 + rdi*8], rax
+        inc     rdi
+        inc     rcx
+        jmp     .iro_cp_fields
+.iro_cp_fields_done:
+        ; major
+        mov     rcx, [r15+40]
+        mov     rax, r12
+        sub     rax, rcx
+        dec     rax
+        mov     rax, [r11 + rax*8]
+        mov     [r8 + rdi*8], rax
+        inc     rdi
+        ; extra = spineArgs[majorIdx+1 .. r12)
+        mov     rcx, [r15+40]
+        inc     rcx
+.iro_cp_extra:
+        cmp     rcx, r12
+        jae     .iro_cp_extra_done
+        mov     rax, [r11 + rcx*8]
+        mov     [r8 + rdi*8], rax
+        inc     rdi
+        inc     rcx
+        jmp     .iro_cp_extra
+.iro_cp_extra_done:
+        mov     [rel argN], rdi
+        mov     [rel dbgC], rdi
+        lea     rax, [rel iotaFinal]
         mov     [rel argBase], rax
-        mov     rcx, [rel iotaArgs]
+        mov     rcx, [rel iotaFinal]
         mov     [rel dbgD], rcx
+
         mov     rax, [rel tblOrigBase]
         mov     [rel curBase], rax
         mov     rcx, [rel ruleRhs]

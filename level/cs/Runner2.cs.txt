@@ -115,7 +115,8 @@ public static class REF {
         return r;
       }
       if (h.Tag == 4 && h.A == 10 && sp.Count >= 2) {
-        E maj = sp[0];
+        if (sp.Count < 3) return null;
+        E maj = sp[2];
         var ms = Spine(maj);
         E c = ms[ms.Count - 1];
         // C(20): nparams=2, nfields=2 → App(field0, field1)
@@ -191,7 +192,11 @@ public static class GEN {
     if (c == 2) return E.Lam(E.Const(0), Gen(d-1));
     if (c == 3) return E.Let(E.Const(0), Gen(d-1), Gen(d-1));
     if (c == 4) return E.App(E.Const(1), E.Lit(r.Next(100)));
-    if (c == 5) return E.App(E.Const(10), MkC20(d-1));
+    if (c == 5) {
+      E p1 = Gen(d-1), p2 = Gen(d-1);
+      E major = E.App(E.App(E.App(E.App(E.Const(20), p1), p2), Gen(d-1)), Gen(d-1));
+      return E.App(E.App(E.App(E.Const(10), p1), p2), major);
+    }
     if (c == 6) {
       if (r.Next(2) == 0) return E.Proj(r.Next(3), MkC20(d-1));
       return E.Proj(r.Next(2), MkD30(d-1));
@@ -235,7 +240,7 @@ public static class Runner {
   }
   static void SetQ(byte[] d, int off, long v) { for (int b = 0; b < 8; b++) d[off + b] = (byte)((ulong)v >> (8 * b)); }
   static byte[] Build(E e, out int root) {
-    byte[] d = new byte[65536];
+    byte[] d = new byte[262144];
     int pos = 0;
     ENC.Encode(d, ref pos, e, out root);
     int lit7; ENC.Encode(d, ref pos, E.Lit(7), out lit7);
@@ -254,7 +259,7 @@ public static class Runner {
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
     int rec = pos; pos += 64;
     SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
-    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 0);
+    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
     SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
     pos = rec + 64;
     int hdr = pos;
@@ -288,7 +293,7 @@ public static class Runner {
       byte[] got = new byte[len];
       for (int k = 0; k < (int)len; k++) got[k] = (byte)((int)bf((ulong)((k << 1) | 1)) >> 1);
       E exp = REF.Whnf(e, 100);
-      int eroot; byte[] ed = new byte[8192]; int ep = 0;
+      int eroot; byte[] ed = new byte[262144]; int ep = 0;
       ENC.Encode(ed, ref ep, exp, out eroot);
       bool ok = (int)len == ep;
       if (ok) for (int k = 0; k < ep; k++) if (got[k] != ed[k]) { ok = false; break; }
@@ -338,7 +343,7 @@ public static class Runner {
       ulong nc;
       string gs = RunGet(e, f, out nc);
       E exp = REF.Whnf(e, f);
-      var ed = new byte[8192]; int ep = 0; int er;
+      var ed = new byte[262144]; int ep = 0; int er;
       ENC.Encode(ed, ref ep, exp, out er);
       var es = new StringBuilder();
       for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
@@ -377,7 +382,7 @@ public static class Runner {
     ulong nc;
     string gs = RunGet(e, 100, out nc);
     E exp = REF.Whnf(e, 100);
-    var ed = new byte[8192]; int ep = 0; int er;
+    var ed = new byte[262144]; int ep = 0; int er;
     ENC.Encode(ed, ref ep, exp, out er);
     var es = new StringBuilder();
     for (int k = 0; k + 32 <= ep; k += 32) es.Append(ed[k] + ",");
@@ -398,7 +403,7 @@ public static class Runner {
     E r = new E(e.Tag); r.A = e.A; r.B = e.B; r.Kids = kids; return r;
   }
   static string Tags(E e) {
-    byte[] d = new byte[8192]; int pos = 0; int off;
+    byte[] d = new byte[262144]; int pos = 0; int off;
     ENC.Encode(d, ref pos, e, out off);
     var sb = new StringBuilder();
     for (int k = 0; k + 32 <= pos; k += 32) sb.Append(d[k] + ",");
@@ -468,7 +473,7 @@ public static class Runner {
   }
 
   static byte[] Build2(E e1, E e2, out int r1, out int r2) {
-    byte[] d = new byte[65536];
+    byte[] d = new byte[524288];
     int pos = 0;
     ENC.Encode(d, ref pos, e1, out r1);
     ENC.Encode(d, ref pos, e2, out r2);
@@ -485,7 +490,7 @@ public static class Runner {
     ENC.Node(d, rule1, 51, 20, 2, rhs1); SetQ(d, rule1 + 32, rule2);
     int rec = pos; pos += 64;
     SetQ(d, rec + 0, 50); SetQ(d, rec + 8, 10); SetQ(d, rec + 16, 0);
-    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 0);
+    SetQ(d, rec + 24, 0); SetQ(d, rec + 32, 0); SetQ(d, rec + 40, 2);
     SetQ(d, rec + 48, rule1); SetQ(d, rec + 56, 0);
     pos = rec + 64;
     pos = ENC.Node(d, pos, 60, body, ctor1, rec);
@@ -494,7 +499,7 @@ public static class Runner {
   }
 
   static string Bytes(E e) {
-    byte[] d = new byte[8192]; int pos = 0; int off;
+    byte[] d = new byte[262144]; int pos = 0; int off;
     ENC.Encode(d, ref pos, e, out off);
     var sb = new StringBuilder();
     for (int k = 0; k < pos; k++) sb.Append(d[k] + ",");
