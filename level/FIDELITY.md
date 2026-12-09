@@ -1043,3 +1043,17 @@ ref: (app (let c0 ...(app (app c30 v1) lit0)... (app (app (app (app c20 v2) c3) 
 鍗虫渶缁堢粨鏋勭浉鍚岋紝浣?asm 鎶?letE 鍐呴儴鐨勮嚜鐢卞彉閲?**v1鈫抳0銆乿2鈫抳1**锛堟暣浣撳噺涓€锛夛紝ref 鏈噺銆?璇存槑 asm 鍦ㄦ妸 `letE` 浣滀负鏇挎崲瀹炲弬鎼繍鐨勮繃绋嬩腑锛?*鍦ㄦ煇涓?depth>0 鐨勪笂涓嬫枃閲岀敤 subst 妯″紡鎷疯礉浜嗗畠**锛?瀵艰嚧鑷敱鍙橀噺琚鍑?1锛堣€?ref 鏄湪 depth 0 瀹屾垚鏇挎崲锛夈€?
 ### 涓嬩竴杞?
 鍦?betaRev 鐨勬瘡娆?strip 鍓嶈褰?(brK, substDepth, subst 鏄惁闈為浂)锛岀‘璁?letE 琚惉杩愭椂鐨?depth锛?蹇呰鏃舵妸銆屽疄鍙傛嫹璐濄€嶈矾寰勭殑 substDepth 寮哄埗褰掗浂锛堜笌 subst 褰掗浂閰嶅锛夈€?
+
+## 49. 鎻掓々锛氭浛鎹㈠疄鍙傛嫹璐濈殑 depth 璁板綍锛堝彂鐜颁竴娆?depth=1 鐨勬嫹璐濓級
+
+鍦?copyNode 鐨?subst 鍒嗘敮璁板綍姣忔瀹炲弬鎷疯礉鐨?`(substDepth, offset)`锛堝墠 8 娆★紝stepT 鍏ュ彛娓呴浂锛夛細
+
+```
+seed42 case2, whnf fuel=2: argCopies=2: (d=1, off=1728) (d=0, off=1824)
+```
+
+鍗虫湰娆?whnf 閲屾湁涓€娆″疄鍙傛槸鍦?**depth=1** 鐨勪笂涓嬫枃閲屾嫹璐濈殑銆傛寜 Lean 璇箟锛?depth>0 鐨勬浛鎹㈤渶瑕佹妸瀹炲弬**鎻愬崌锛坙ift锛?* d 灞傦紝鎴戜滑鐩墠涓嶅仛 lift锛圧EF 涔熶笉鍋氾級锛?浜庢槸鍑虹幇浜嗕竴杈瑰噺涓€銆佷竴杈逛笉鍑忕殑宸紓銆?
+### 涓嬩竴杞紙鏄庣‘鏂规锛?
+1. 鍦?asm 鐨?subst 鍒嗘敮锛氳褰曞綋鍓?depth d锛屾嫹璐濆疄鍙傛椂鎶?`substDepth` 褰掗浂骞惰缃?`liftAmt=d`锛?   鍙跺瓙 bvar 鍙戝皠鏃惰嫢 `idx >= substDepth` 鍒?`idx += liftAmt`锛?2. **REF 鍚屾**锛歚SubstD` 鍦?`idx == depth` 鏃惰繑鍥?`Lift(arg, depth)`锛堣嚜鐢卞彉閲忓姞 depth锛夛紱
+3. 璺戜笁 seed + ShapeTest 楠岃瘉銆?
+杩欓渶瑕佷袱渚у悓鏃舵敼锛屼笂涓€杞彧鏀逛簡 asm 鎵€浠ュ彉宸紱鏈疆璧峰繀椤绘垚瀵逛慨鏀广€?

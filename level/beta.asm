@@ -67,6 +67,9 @@ ncProj: resq 1
 iotaMiss2: resq 1
 curBase: resq 1
 substDepth: resq 1
+dArgN: resq 1
+dArgDepth: resq 8
+dArgOff: resq 8
 dbgA: resq 1
 dbgB: resq 1
 dbgC: resq 1
@@ -475,6 +478,19 @@ copyNode:
         mov     rax, [rel subst]
         mov     qword [rel subst], 0
         push    rax
+        ; 记录：实参拷贝时的 depth 与偏移（前 8 次）
+        mov     rax, [rel dArgN]
+        cmp     rax, 8
+        jae     .nolog_arg
+        mov     r11, [rel substDepth]
+        lea     r10, [rel dArgDepth]
+        mov     [r10 + rax*8], r11
+        mov     r11, rcx
+        sub     r11, [rel ibase]
+        lea     r10, [rel dArgOff]
+        mov     [r10 + rax*8], r11
+        inc     qword [rel dArgN]
+.nolog_arg:
         mov     r9, [rel curBase]
         push    r9
         mov     r9, [rel ibase]
@@ -1734,6 +1750,7 @@ l_exprStepBaT:
         mov     qword [rel argN], 0
         mov     qword [rel subst], 0
         mov     qword [rel substDepth], 0
+        mov     qword [rel dArgN], 0
         mov     qword [rel dbgCallN], 0
         mov     qword [rel cBetaHead], 0
         mov     qword [rel cBrCp], 0
@@ -2506,6 +2523,22 @@ l_dBrAccV:
         ret
 l_dBrTagV:
         mov     rax, [rel dBrTag]
+        lea     rax, [rax*2+1]
+        ret
+l_dArgNV:
+        mov     rax, [rel dArgN]
+        lea     rax, [rax*2+1]
+        ret
+l_dArgDepthI:
+        shr     rcx, 1
+        lea     rax, [rel dArgDepth]
+        mov     rax, [rax + rcx*8]
+        lea     rax, [rax*2+1]
+        ret
+l_dArgOffI:
+        shr     rcx, 1
+        lea     rax, [rel dArgOff]
+        mov     rax, [rax + rcx*8]
         lea     rax, [rax*2+1]
         ret
 l_cCopyTotalV:
