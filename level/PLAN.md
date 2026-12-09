@@ -377,3 +377,40 @@ seed=12345,1,2,3,42,777,1234,99999
 ```
 
 即 4800 例全过（每种差分 1600 例）。
+
+## 新目标第 1 轮：多 ctor/多 rule + proj 越界
+
+### R1 独立复核
+
+`run_differential.ps1`（含 nasm 重编译）跑 3 个 seed：
+
+```
+whnf 200/200 | defeq 200/200 | lazy 200/200（每个 seed 都是）
+```
+
+### R2/R3 测试台扩展
+
+表里现在有**两个 ctor 和两条 rule**：
+
+| ctor | nparams | rule | nfields | rhs |
+|---|---|---|---|---|
+| C(20) | 2 | rule1 | 2 | App(bvar2, bvar3) → App(f0,f1) |
+| D(30) | 1 | rule2 | 1 | bvar1 → f0 |
+
+- rule 用 `next` 指针串成链，asm 的 rule 遍历与 ctor 遍历（findCtor）本来就支持多节点；
+- iota 的 arity 校验 `major 实参数 == nparams + nfields` 对两种 ctor 都生效；
+- **proj 越界**：C(20) 结构的 projIdx ∈ {0,1,2}（2 个字段，idx=2 越界）、
+  D(30) 结构 projIdx ∈ {0,1}（1 个字段，idx=1 越界）→ 参照返回 null、asm 走 nocopy。
+
+asm **无需改动**（泛化实现直接支持）。
+
+### 验证
+
+```
+seed=12345, 1 → whnf 200/200 | lazy 200/200 | full 200/200
+```
+
+### 下一步（R4）
+
+惰性版升级为**单侧按需 whnf**（先试 A 侧，A 不动才试 B）+ **delta 专用 approx 预算**：
+需要 stepT/各入口报告「这一步是不是 delta」，参照侧加对应的 `RefStepKind`。
