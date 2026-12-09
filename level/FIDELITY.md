@@ -359,3 +359,40 @@ delta 到 brecOn 就断了。
 
 - 新增调试计数器 `iotaMiss`/`iotaRule`/`recFound`（含 getter），EnvGo 打印每次用例的增量；
 - `findRec` 之前统计不到 found，现已在命中处计数。
+
+## 16. 第 14 轮：崩溃与回滚（诚实记录）
+
+本轮在「深度感知替换」之后合成回归开始**崩溃**（进程直接退出，无异常），
+逐步定位后确认是 `stepT` 深 delta 里切换 `curBase = tblOrigBase` 引起
+（说明「表 body 的子节点用哪个基址」这一假设在合成路径上并不成立）。
+已完整回滚 asm/C# 到 `9fec5df`（已验证可工作状态）并重新验证：
+
+```
+seed=12345  whnf 200/200 | lazy2 200/200
+seed=1      whnf 200/200 | lazy2 200/200
+seed=42     whnf  85/86  | lazy2 200/200   ← 暴露一个旧的 proj 失配
+```
+
+失败用例（seed 42 第 86 例）：
+
+```
+proj0 ((c30 (c10 ...)) (...))
+asm gotTags = 31,4,31,4,1,6,6      （多了一层 App/lam）
+expTags     = 31,4,1,6
+```
+
+即 proj 在「struct 头部是 ctor 应用、且参数中含 lam/let」时多包了一层。属 **已知未修 bug**。
+
+### 本轮真正完成的内容（保留）
+
+- 导出器常量闭包（`t3_export.lean`）：12 defs / 1 rec / 5 ctors / 29248 字节 buffer，
+  运行仅 62 秒（olean 缓存命中后）；
+- 发现 `Nat.add` 的 body 用 `Nat.brecOn`（不是 `Nat.rec`）；
+- 调试计数器（recFound/iotaMiss/iotaRule）与 EnvGo root dump；
+- 真实环境 `Nat.add 2 3 → 5` 仍通过（natop 表生效）。
+
+### 下一轮
+
+1. 修 seed42 proj 失配（回归要先全绿再继续其它改动）；
+2. 重新以「每次改动后立刻跑单 seed 回归」的方式加深度感知替换；
+3. 再回到 EnvGo case1/2。

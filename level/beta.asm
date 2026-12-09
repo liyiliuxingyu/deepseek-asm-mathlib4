@@ -34,10 +34,7 @@ deepHits: resq 1
 deepEnter: resq 1
 recLookups: resq 1
 recFound: resq 1
-iotaMiss: resq 1
-iotaRule: resq 1
 curBase: resq 1
-substDepth: resq 1
 dbgA: resq 1
 dbgB: resq 1
 dbgC: resq 1
@@ -401,19 +398,8 @@ copyNode:
         mov     r9, [rel subst]
         test    r9, r9
         jz      .bvar_args
-        mov     r10, [rel substDepth]
-        cmp     rax, r10
-        je      .bvar_hit
-        ja      .bvar_dec
-        ; idx < depth：不变
-        mov     rdx, rax
-        mov     rax, 1
-        xor     ecx, ecx
-        xor     r8d, r8d
-        call    emit4
-        jmp     .fin
-.bvar_hit:
-        mov     rax, r10
+        test    rax, rax
+        jnz     .bvar_dec
         mov     rcx, r9
         mov     rax, [rel subst]
         mov     qword [rel subst], 0
@@ -437,13 +423,6 @@ copyNode:
         mov     rax, [rel ibase]
         mov     [rel dbgC], rax
         mov     rax, [rel dbgA]
-        mov     r11, [rel substDepth]
-        test    r11, r11
-        jz      .bvar_args_go
-        cmp     rax, r11
-        jb      .bvar_emit
-        sub     rax, r11
-.bvar_args_go:
         mov     r10, [rel argN]
         test    r10, r10
         jz      .bvar_emit
@@ -540,11 +519,9 @@ copyNode:
         add     rcx, [rel curBase]
         call    copyNode
         mov     r12, rax
-        inc     qword [rel substDepth]
         mov     rcx, [rbx+16]
         add     rcx, [rel curBase]
         call    copyNode
-        dec     qword [rel substDepth]
         mov     r13, rax
         mov     rax, [rbx]
         mov     rdx, r12
@@ -561,11 +538,9 @@ copyNode:
         add     rcx, [rel curBase]
         call    copyNode
         mov     r13, rax
-        inc     qword [rel substDepth]
         mov     rcx, [rbx+24]
         add     rcx, [rel curBase]
         call    copyNode
-        dec     qword [rel substDepth]
         mov     r14, rax
         mov     rax, [rbx]
         mov     rdx, r12
@@ -1293,7 +1268,6 @@ l_exprIotaBaT:
         add     rbx, [rel tblOrigBase]
         jmp     .iro_rules
 .iro_rule:
-        inc     qword [rel iotaRule]
         mov     qword [rel stepKind], 2
         mov     rax, [rbx+16]
         mov     [rel lzNfields], rax
@@ -1383,7 +1357,10 @@ l_exprIotaBaT:
 .iro_cp_fields_done:
         ; major
         mov     rcx, [r15+40]
-        mov     rax, [r11 + rcx*8]
+        mov     rax, r12
+        sub     rax, rcx
+        dec     rax
+        mov     rax, [r11 + rax*8]
         mov     [r8 + rdi*8], rax
         inc     rdi
         ; extra = spineArgs[majorIdx+1 .. r12)
@@ -1413,7 +1390,6 @@ l_exprIotaBaT:
         mov     [rel curBase], rcx
         jmp     .iro_done
 .iro_nocopy:
-        inc     qword [rel iotaMiss]
         mov     qword [rel stepKind], 0
         mov     qword [rel noCopy], 1
         mov     rcx, r13
@@ -1535,38 +1511,6 @@ l_exprProjBaT:
         pop     rbx
         ret
 
-; ---------------------------------------------------------------- findNatOp
-; rcx = name -> rax = opcode（50..64）或 -1
-findNatOp:
-        push    rbx
-        mov     rbx, [rel tblPtr]
-        cmp     qword [rbx], 60
-        jne     .none
-        mov     rax, [rbx+32]
-        test    rax, rax
-        jz      .none
-        mov     rbx, rax
-        add     rbx, [rel tblOrigBase]
-.loop:
-        cmp     qword [rbx], 65
-        jne     .none
-        cmp     qword [rbx+16], rcx
-        je      .hit
-        mov     rax, [rbx+24]
-        test    rax, rax
-        jz      .none
-        mov     rbx, rax
-        add     rbx, [rel tblOrigBase]
-        jmp     .loop
-.hit:
-        mov     rax, [rbx+8]
-        jmp     .out
-.none:
-        mov     rax, -1
-.out:
-        pop     rbx
-        ret
-
 ; ---------------------------------------------------------------- findRec
 ; rcx = name -> rax = 1/0
 findRec:
@@ -1586,11 +1530,10 @@ findRec:
         jne     .no
         cmp     qword [rbx+8], rcx
         je      .yes
-        mov     rbx, [rbx+56]
+        mov     rbx, [rbx+40]
         add     rbx, [rel tblOrigBase]
         jmp     .loop
 .yes:
-        inc     qword [rel recFound]
         mov     rax, 1
         jmp     .out
 .no:
@@ -1666,14 +1609,7 @@ l_exprStepBaT:
         add     rax, r14
         cmp     qword [rax], 4
         jne     .nat_bin
-        mov     rbx, [rax+8]
-        mov     rcx, rbx
-        call    findNatOp
-        cmp     rax, -1
-        jne     .nat_succ_chk
-        mov     rax, rbx
-.nat_succ_chk:
-        cmp     rax, 50
+        cmp     qword [rax+8], 50
         jne     .no_nat
         mov     rcx, [r13+16]
         add     rcx, r14
@@ -1690,24 +1626,16 @@ l_exprStepBaT:
 .nat_bin:
         cmp     qword [rax], 5
         jne     .no_nat
-        mov     r15, rax
         mov     rcx, [rax+8]
         add     rcx, r14
         cmp     qword [rcx], 4
         jne     .no_nat
         mov     rbx, [rcx+8]
-        mov     rcx, rbx
-        call    findNatOp
-        cmp     rax, -1
-        jne     .nat_bin_map
-        mov     rax, rbx
-.nat_bin_map:
-        mov     rbx, rax
         cmp     rbx, 51
         jb      .no_nat
         cmp     rbx, 64
         ja      .no_nat
-        mov     rcx, [r15+16]
+        mov     rcx, [rax+16]
         add     rcx, r14
         cmp     qword [rcx], 9
         jne     .no_nat
@@ -2262,14 +2190,6 @@ l_recLookupsV:
 
 l_recFoundV:
         mov     rax, [rel recFound]
-        lea     rax, [rax*2+1]
-        ret
-l_iotaMissV:
-        mov     rax, [rel iotaMiss]
-        lea     rax, [rax*2+1]
-        ret
-l_iotaRuleV:
-        mov     rax, [rel iotaRule]
         lea     rax, [rax*2+1]
         ret
 
