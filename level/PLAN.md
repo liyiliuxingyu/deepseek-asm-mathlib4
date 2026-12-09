@@ -550,3 +550,58 @@ IndexOutOfRange；改成 65536 后为 0。asm 本身没有崩溃，也没有输�
 本轮一次整文件重写把 `beta.asm` 截断（read limit 2000 而文件已超 2000 行）。
 已从仓库副本（b465a3a）恢复并用 `edit` 精确重放 lvlCmp / sort / nat 改动，全部测试通过。
 此后所有 asm 修改一律用 **tools.edit（定点替换）+ 追加**，不再整文件重写。
+
+## 保真度第 9 轮：T3 导出器 + C# 组表（进行中）
+
+### 新增
+
+- `t3_export.lean`：`importModules #[Lean.Meta.WHNF]` 拿真实 env，导出
+  `BUFFER/NAME/DEF/CTOR/REC/RULE/CASE` 文本格式（mdata 擦除、名字哈希）；
+  导出常量：def `Nat.add/Nat.mul`、rec `Nat.rec/List.rec/Bool.rec`（含规则 rhs）、
+  ctor `Nat.zero/Nat.succ/List.nil/List.cons/Bool.true/Bool.false`，以及 3 个测试用例
+  （`Nat.add 2 3`、`Nat.add (succ zero) 3`、`Nat.mul (succ zero) 5`，期望 5/4/5）。
+- C# `Runner.EnvGo`：解析导出文件 → 把 BUFFER 字节嵌入 → 追加 body/ctor/rec/rule/header 节点 →
+  逐用例调用 asm whnf 并按期望值检查。
+
+### 第一次运行结果
+
+首次运行 exit=1：`toHex` 里用了 `String.toString`（该 environment 没有）和未证明的数组下标。
+已改为 `Char.ofNat` + `b[i]!` 的递归实现，第二次运行已启动（job `pwsh-9eacf358a2b64678`），
+下一轮收结果。
+
+### 下一步
+
+1. 收导出结果 → 跑 `EnvGo`，验证 asm 在**真实 Nat/List 表**上的 delta+iota+reduceNat；
+2. 若通过，把语料扩到 `List.rec` 与 Bool，并接入 Lean 侧 whnf 期望值（T4）。
+
+## 保真度第 10 轮：真实环境导出成功；betaRev 需要迭代实现
+
+### 完成
+
+- `t3_export.lean` 跑通（737 秒，exit=0），导出真实环境：
+  - 2 个 def 的 body（`Nat.add` root=832、`Nat.mul` root=1696）
+  - 3 个 rec（Nat.rec 0/1/2 majorIdx=3；List.rec 1/1/2 majorIdx=4；Bool.rec 0/1/2）
+    共 8 条 rule rhs
+  - 6 个 ctor
+  - 3 个 CASE（root 9376/9696/10016，BUFFER 10048 字节）
+- C# `Runner.EnvGo`：解析导出文件 → 嵌入 BUFFER → 追加 body/ctor/rec/rule/header 节点 →
+  调 asm whnf 并检查期望值。修了两个初始化 bug（getter 偏移传 0、对象数据应放 +24）。
+
+### EnvGo 仍失败，但定位到根因
+
+`Nat.add` 的 body 是 `fun m n => Nat.rec ...`：表达式 `Nat.add 2 3` 归约需要
+`App(App(lam,2),3)` 的 **多参数 beta**（Lean 的 `f.betaRev args`）。
+
+尝试的「一次性 argN 替换」对嵌套 lambda 语义错误（会同时替换两层 binder），
+回归直接掉到 6/200；已完整回退，asm 从仓库恢复，回归 200/200 恢复。
+
+### 下一轮：迭代式 betaRev
+
+正确做法（与 Lean `Expr.betaRev` 一致）：
+
+1. 取 spine head 为 lam 时，逐个别名替换：每次只把 **当前层** 的 body 用 `subst` 替换 bvar0
+   （copyNode 的 subst 路径已支持单替换与 bvar 减一）；
+2. 若替换后结果仍是 lam 且还有实参 → 继续下一层；否则把剩余实参依次 `App` 上去；
+3. 需要临时切换 curBase/ibase（第一轮从输入读，之后从输出读）。
+
+配套：参照实现加同样的迭代 betaRev，再跑回归 + EnvGo。
