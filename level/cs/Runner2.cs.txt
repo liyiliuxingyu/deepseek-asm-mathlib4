@@ -1040,6 +1040,13 @@ public static class Runner {
       var got = new StringBuilder();
       for (int t = 0; t < (int)ln && t < 20 * 32; t += 32) got.Append(((long)(bf((ulong)((t << 1) | 1)) >> 1))).Append(',');
       sb.AppendLine("isolated fuel=" + fuel + ": len=" + ln + " tags=" + got);
+      if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 7) {
+        Fn1 cn = P2(codeBase, DbgOffs[4]); Fn1 co = P2(codeBase, DbgOffs[5]); Fn1 ct = P2(codeBase, DbgOffs[6]);
+        long cnN = (long)(cn(0) >> 1);
+        var calls = new StringBuilder();
+        for (int q = 0; q < cnN; q++) calls.Append("[" + (long)(co((ulong)((q << 1) | 1)) >> 1) + ":" + (long)(ct((ulong)((q << 1) | 1)) >> 1) + "] ");
+        sb.AppendLine("   copyCalls(" + cnN + "): " + calls);
+      }
       if (fuel == 1 && DbgOffs != null && DbgOffs.Length >= 4) {
         Fn1 h1 = P2(codeBase, DbgOffs[0]); Fn1 h2 = P2(codeBase, DbgOffs[1]);
         Fn1 h3 = P2(codeBase, DbgOffs[2]); Fn1 h4 = P2(codeBase, DbgOffs[3]);

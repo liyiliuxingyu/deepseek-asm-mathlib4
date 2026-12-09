@@ -38,6 +38,9 @@ recLookups: resq 1
 recFound: resq 1
 ncBeta: resq 1
 dbgF1: resq 1
+dbgCallN: resq 1
+dbgCallOff: resq 16
+dbgCallTag: resq 16
 dbgF2: resq 1
 dbgF3: resq 1
 dbgF4: resq 1
@@ -348,6 +351,18 @@ hasBvar:
 ; ---------------------------------------------------------------- copyNode
 ; rcx = 输入节点指针 -> rax = 新 offset, rdx = 新 out 尾
 copyNode:
+        mov     rax, [rel dbgCallN]
+        cmp     rax, 16
+        jae     .no_call_log
+        mov     r11, rcx
+        sub     r11, [rel ibase]
+        lea     r10, [rel dbgCallOff]
+        mov     [r10 + rax*8], r11
+        mov     r11, [rcx]
+        lea     r10, [rel dbgCallTag]
+        mov     [r10 + rax*8], r11
+        inc     qword [rel dbgCallN]
+.no_call_log:
         push    rbx
         push    r12
         push    r13
@@ -1569,6 +1584,7 @@ l_exprStepBaT:
 .no_dbg2:
         mov     qword [rel noCopy], 0
         mov     qword [rel betaLen], 0
+        mov     qword [rel dbgCallN], 0
         push    rbx
         push    r12
         push    r13
@@ -2252,6 +2268,22 @@ l_ncBetaV:
         ret
 l_dbgF1V:
         mov     rax, [rel dbgF1]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgCallNV:
+        mov     rax, [rel dbgCallN]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgCallOffI:
+        shr     rcx, 1
+        lea     rax, [rel dbgCallOff]
+        mov     rax, [rax + rcx*8]
+        lea     rax, [rax*2+1]
+        ret
+l_dbgCallTagI:
+        shr     rcx, 1
+        lea     rax, [rel dbgCallTag]
+        mov     rax, [rax + rcx*8]
         lea     rax, [rax*2+1]
         ret
 l_dbgF2V:
