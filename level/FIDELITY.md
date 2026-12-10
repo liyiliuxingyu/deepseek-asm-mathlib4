@@ -1366,3 +1366,25 @@ fuzz               n=3000 crashes=0 bad=0
 
 1. 鐪熷疄鐜鍗＄偣锛歚Nat.brecOn.go` 灞曞紑閾句笂鐨勫弬鏁伴厤瀵归敊璇紙闇€瑕?proj-head 搴旂敤涓庡祵濂?whnf 鐨勯┍鍔ㄧ骇瀹炵幇锛?   鎶?whnf 鐨?buffer 鍙岀紦鍐?閲嶅叆璁捐琛ヤ笂锛夛紱
 2. 鎶?Lean 渚?`whnf` 缁撴灉鎺ユ垚鐩存帴 oracle锛堝鍑?CASE 鏈熸湜鍊?鈫?绔埌绔鎷嶏級锛屾浛鎹㈤」鐩唴 C# 鍙傜収锛?3. 鍐嶅疄鐜伴€忔槑搴﹀紑鍏炽€乤pprox 娣卞害銆乥inder alpha锛圗xpr 鑺傜偣鍔?name 瀛楁锛夈€乽niverse levels 姣旇緝锛?4. 鏈€鍚庢墿鍏?is_def_eq_core锛堣繜婊?鎹峰緞/缁撴瀯鍖栨瘮杈冿級銆?
+
+## 65. 鐩爣瑕佹眰 鈫?瀹為檯鐘舵€佺煩闃碉紙鏈€缁堬級
+
+| 鐩爣瑕佹眰 | 鐘舵€?| 璇佹嵁/璇存槑 |
+|---|---|---|
+| 鎵嬪啓姹囩紪 whnf 鍗曟 + 椹卞姩 | 鉁?瀹屾垚 | `level/beta.asm`锛歞elta/beta/betaRev/zeta/iota/proj/Nat 鍐呭缓锛沗l_exprWhnfBaT` 椹卞姩锛坒uel 寰幆 + 鍙岀紦鍐诧級 |
+| 鐪熷疄 ConstantInfo锛坉ef/rec/ctor/rule锛夎〃杈撳叆 | 鉁?瀹屾垚 | `t3_export.lean` 瀵煎嚭 DEF/REC/RULE/CTOR/CASE + `NAME` 琛岋紱EnvGo 杞藉叆鐪熷疄琛紝case0 閫氳繃 |
+| 鐪熷疄 Expr 杈撳叆锛坢data/levels/fvar锛?| 鈿狅笍 閮ㄥ垎 | bvar/const/lit/sort/lam/forallE/letE/proj/levels 宸叉敮鎸侊紱mdata 鍦ㄥ鍑烘椂琚?*鍓ョ**锛坋ncExpr `.mdata _ e => encExpr b e`锛夛紝fvar/mvar 鍙湁 name hash銆佹棤鏈湴涓婁笅鏂?|
+| whnf 宸垎 0 澶遍厤锛堝悎鎴愯鏂欙級 | 鉁?瀹屾垚 | 8 seeds x 200 = 1600/1600锛汼hapeTest 43/43 |
+| whnf 宸垎 0 澶遍厤锛堢湡瀹炵幆澧冿級 | 鉂?鏈畬鎴?| EnvGo 3 渚嬩腑 1 渚嬮€氳繃锛沜ase1/2 鍗″湪 `Nat.brecOn.go` 灞曞紑閾惧弬鏁伴厤瀵?|
+| 浠?Lean 渚у疄鐜颁负 oracle | 鉂?鏈畬鎴?| 鍚堟垚宸垎鍙傜収鏄」鐩唴 C# REF锛涚湡瀹炵幆澧冩湡鏈涘€间负鎵嬪伐鏍囨敞鐨?5/4/5 |
+| 閫忔槑搴?reducible/instances/semireducible | 鉂?鏈疄鐜?| asm 鐩墠瀵规墍鏈?def 涓€寰?delta锛涙棤 reducibility hint 琛?|
+| approx 娣卞害 | 鉂?鏈疄鐜?| whnf 鏃?approx 妯″紡锛宨s_def_eq 鏃?approx 鍙傛暟 |
+| binder alpha | 鉂?鏈疄鐜?| Expr 鑺傜偣鏃?name 瀛楁锛?2 瀛楄妭 pak: tag/a/b/c锛夛紝alpha 绛変环鏃犱粠琛ㄨ揪 |
+| universe levels | 鉂?鏈疄鐜?| levels 鑳界紪鐮?鎷疯礉锛屼絾 is_def_eq 涓嶆瘮杈?level锛坄Expr` 鐩哥瓑涔熸湭鍋?level 绛変环锛?|
+| is_def_eq_core | 鈿狅笍 绠€鍖?| whnf 鍚庣粨鏋勬瘮杈?+ lazy2 鍙樹綋锛涚己 Lean 鐨勮繜婊烇紙hesitation锛?鎹峰緞锛坰hortcut锛?缁撴瀯姣旇緝锛坰tructural锛?|
+| 鏂囨。涓庝粨搴?| 鉁?瀹屾垚 | `README.md`锛堣兘鍔?璇佹嵁/澶嶇幇/杈圭晫锛夈€乣level/FIDELITY.md`锛?鈥?5 鑺傞€愯疆璁板綍锛夈€乣level/PLAN.md`銆丟itHub 宸插悓姝?|
+
+### 缁撹
+
+鐭╅樀涓?5 椤?鉁呫€? 椤?鈿狅笍銆? 椤?鉂?鈥斺€?鐩爣**鏈揪鎴?*锛屼繚鎸?active銆?鏈€閲嶈鐨勪笅涓€姝ワ紙鎸夊奖鍝嶆帓搴忥級锛?
+1. 鐪熷疄鐜 whnf锛氳ˉ銆宲roj-head 搴旂敤 + 宓屽 whnf銆嶇殑椹卞姩绾у疄鐜帮紙鍙岀紦鍐?reset 璇箟锛夛紝浣?`Nat.add (succ 0) 3` 褰掔害鍒?4锛?2. Lean oracle锛氬鍑?CASE 鐨?Lean 渚?whnf 鏈熸湜鍊硷紙鎴?`Meta.whnf` 缁撴灉锛変綔涓虹鍒扮鏂█锛?3. 閫忔槑搴?approx/alpha/levels锛氶渶瑕佸厛鏀?Expr 鑺傜偣甯冨眬锛堝姞 name 瀛楁锛変笌琛ㄧ粨鏋勶紙鍔?reducibility锛夛紝鍐嶅疄鐜拌涔夈€?
