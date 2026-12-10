@@ -140,7 +140,7 @@ public static class REF {
           if (c5.Tag == 4 && (c5.A == 21 || c5.A == 22)) {
             int cp5 = 0, nf5 = c5.A == 21 ? 0 : 1;
             if (cp5 + nf5 == ms5.Count - 1 && argN5 >= cp5 + rn5 + rm5 + 1) {
-              E res5 = c5.A == 21 ? sp[cp5 + rn5] : E.App(sp[cp5 + rn5 + rm5], sp[cp5 + rn5 + rm5 + 1]);
+              E res5 = c5.A == 21 ? sp[cp5 + rn5] : E.App(sp[cp5 + rn5 + rm5 - 1], ms5[cp5]);
               for (int q = mj5 + 1; q < argN5; q++) res5 = E.App(res5, sp[q]);
               kind = 2;
               return res5;
@@ -1292,6 +1292,37 @@ public static class Runner {
       Marshal.FreeHGlobal(o);
     }
     return sb.ToString();
+  }
+
+  public static string Rec5One(int idx, int maxFuel) { return "rec5 one stub"; }
+
+  public static string ShapeOne(byte[] blob, int whnfOff, int rootOff, int byteOff, int idx, int maxFuel, string prog) {
+    Init(blob, whnfOff, rootOff, byteOff, 0);
+    E e;
+    if (idx == 34) e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.Const(21));
+    else if (idx == 35) e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.App(E.Const(22), E.Lit(9)));
+    else e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Const(21));
+    int root; byte[] d = Build(e, out root);
+    int tbl = d.Length - 32;
+    IntPtr o = Marshal.AllocHGlobal(24 + d.Length);
+    for (int k = 0; k < 24 + d.Length; k++) Marshal.WriteByte(o, k, 0);
+    Marshal.Copy(d, 0, IntPtr.Add(o, 24), d.Length);
+    System.IO.File.WriteAllText(prog, "expr=" + DumpE(e) + " fuel0 root=" + root + " tbl=" + tbl + "\n");
+    for (int fuel = 1; fuel <= maxFuel; fuel++) {
+      System.IO.File.AppendAllText(prog, "call fuel=" + fuel + "\n");
+      ulong len = fn(o, (ulong)((root << 1) | 1), (ulong)((tbl << 1) | 1), (ulong)(((ulong)fuel << 1) | 1)) >> 1;
+      System.IO.File.AppendAllText(prog, "ret fuel=" + fuel + " len=" + len + "\n");
+      long r3 = (long)(rf(1) >> 1);
+      byte[] outb = new byte[len];
+      for (int k = 0; k < (int)len; k++) outb[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
+      var sb = new StringBuilder();
+      sb.Append("fuel=" + fuel + " len=" + len + " root=" + r3 + "\n");
+      for (int t = 0; t + 32 <= (int)len && t < 40 * 32; t += 32)
+        sb.Append("  n" + t + ": tag=" + Rd8(outb, t) + " a=" + Rd8(outb, t + 8) + " b=" + Rd8(outb, t + 16) + " c=" + Rd8(outb, t + 24) + "\n");
+      System.IO.File.AppendAllText(prog, sb.ToString());
+    }
+    Marshal.FreeHGlobal(o);
+    return "ok";
   }
 
   public static string Step2Test(byte[] blob, int whnfOff, int rootOff, int byteOff, int seed, int index) {

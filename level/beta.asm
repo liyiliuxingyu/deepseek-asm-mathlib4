@@ -1425,6 +1425,8 @@ l_exprIotaBaT:
 .iro_rev_root_done:
         xor     rax, rax
         mov     rdx, r10
+        test    rdx, rdx
+        jz      .iro_rev_maj_done
         dec     rdx
         lea     r9, [rel iotaArgs]
 .iro_rev_maj:

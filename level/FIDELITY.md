@@ -1227,3 +1227,36 @@ root = App(proj0(App(App(Nat.brecOn.go, lam), lit3) ...), App(Nat.succ, Nat.zero
 
 ### 涓嬩竴杞?
 鏋勯€犳渶灏忓崟渚嬶紙rec5 + ctor21/c22锛夊崟鐙窇 whnf(fuel=1)锛屽畾浣?iota 鍔ㄦ満/娆″墠鎻愯矾寰勭殑宕╂簝鐐广€?
+
+## 59. 涓や釜鍏抽敭 bug 淇锛歠indRec 姝ラ暱銆乵ajor 鍙傛暟鍙嶈浆鐨?r10==0 瀹堟姢
+
+### bug 1锛歚findRec` 閾炬闀?+40 鈫?+56
+
+rec 鑺傜偣甯冨眬涓?+40 鏄?majorIdx銆?56 鎵嶆槸 next銆俙findRec`锛堝喅瀹氭槸鍚﹁蛋 iota锛夌敤浜?+40锛?瀵艰嚧**鍙湁閾句笂绗竴涓?rec 鑳借鍛戒腑**锛宺ec20/rec5 姘歌繙璧颁笉鍒?iota銆備慨澶嶅悗 rec5 璺緞缁堜簬琚Е鍙戙€?
+### bug 2锛歮ajor 鍙傛暟涓恒€岄浂瀛楁鏋勯€犲瓙銆嶆椂鍙嶈浆寰幆姝诲惊鐜?瓒婄晫鍐?
+`iotaArgs` 鍙嶈浆寰幆鍐欑殑鏄細
+
+```
+mov rdx, r10        ; r10 = major 瀹炲弬涓暟
+dec rdx             ; 褰?r10 == 0 鏃?rdx = 0xFFFF...
+```
+
+浜庢槸 `cmp rax, rdx` 鏃犵鍙锋瘮杈冩案杩滀笉婊¤冻锛屽惊鐜綋鐢ㄨ秺鏉ヨ秺璐熺殑涓嬫爣鍐?`iotaArgs[-k]`锛?鍑犵櫨娆″悗鍐欏潖鍐呭瓨 鈫?鍘熺敓宕╂簝銆?
+淇锛歚test rdx,rdx; jz .iro_rev_maj_done` 鎻愬墠閫€鍑恒€?
+杩欒В閲婁簡涓轰粈涔?`Nat.zero`锛堥浂瀛楁鏋勯€犲瓙锛夊仛 major 鏃剁湡瀹炵幆澧冨穿婧?鍗℃銆?
+### 淇鍚庨獙璇?
+```
+ShapeTest锛堢幇 38 渚嬶紝鍚?rec5 鍔ㄦ満/娆″墠鎻愩€乨ef50 澶氬弬 body銆乨ef60 proj-ctor 鐢ㄤ緥锛夊叏閮ㄩ€氳繃
+whnf 宸垎 8 seeds x 200 = 1600/1600
+fuzz n=3000 crashes=0 bad=0
+EnvGo case0 (Nat.add 2 3 -> 5) OK
+```
+
+### REF rec5 鍙栧弬鍏紡锛堜笌 asm 瀵归綈锛?
+```
+ctor21(0 瀛楁): 缁撴灉 = sp[cp+nM]          (鍗?mz)
+ctor22(1 瀛楁): 缁撴灉 = App(sp[cp+nM+nm-1], ms[cp])   (ms 搴旂敤鍒板瓧娈?
+```
+
+### 涓嬩竴杞?
+鐪熷疄鐜 case1/2 浠?BAD锛坄Nat.add (succ zero) 3` / `Nat.mul (succ zero) 5`锛夈€?鐜板湪 findRec 涓庨浂瀛楁 major 閮戒慨浜嗭紝閲嶈窇 EnvGo 閫?fuel 杩借釜锛岀湅鏄惁浠嶅湪 brecOn.go/proj 澶勫崱浣忋€?
