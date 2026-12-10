@@ -1625,8 +1625,7 @@ l_exprProjBaT:
         mov     rcx, rax
         call    findCtor
         cmp     rax, -1
-        jne     .have_np
-        xor     eax, eax
+        je      .nocopy
 .have_np:
         mov     rbx, [rel spineN]
         mov     rdx, [r13+16]

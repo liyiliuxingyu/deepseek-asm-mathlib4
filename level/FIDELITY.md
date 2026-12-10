@@ -1294,3 +1294,27 @@ fuel=3: len=32 root=0 -> Lit(1)       <- 鏄剧劧閿欎贡
 ### 涓嬩竴杞?
 1. 鎶?ShapeOne 鐨勮妭鐐?dump 涓婇檺浠?40 鎻愬埌 70锛岀湅 fuel=2 鐨勫畬鏁撮噸澶嶇粨鏋勶紱
 2. 妫€鏌?betaRev 涔嬪悗鑻ョ粨鏋滀负 proj 鑺傜偣锛屾槸鍚﹁Е鍙戜簡 `.proj` 鍒嗘敮鐨?replace/replaceWith 閫昏緫銆?
+
+## 62. 淇 proj 鐨勩€屾壘涓嶅埌鏋勯€犲瓙銆嶉敊璇矾寰勶紱瀹氫綅鐪熷疄鐜鍓╀綑鏍瑰洜
+
+### 淇锛歱roj 鍦?struct 澶撮儴涓嶆槸宸茬煡 ctor 鏃堕敊璇湴褰?nparams=0 缁х画
+
+```asm
+call findCtor
+cmp rax,-1
+jne .have_np
+xor eax,eax        ; <-- 鎶娾€滄壘涓嶅埌鈥濆綋鎴?0 鍙傛暟鏋勯€犲瓙锛岀户缁寜瀛楁鍋忕Щ鍙栧弬
+.have_np:
+```
+
+浜庢槸 `proj0 ((c90 1) 2 3)`锛坈90 鏃?body锛夎鈥滃綊绾︹€濇垚绗?3 涓疄鍙?`1`鈥斺€?杩欐鏄?shape42 寰楀埌 `Lit1` 鐨勫師鍥犮€備慨澶嶄负 `je .nocopy`锛堝崱浣忓師鏍疯繑鍥烇級銆?
+淇鍚庯細ShapeTest 43 渚嬪叏杩囷紱8 seeds 脳 200 = 1600/1600锛沠uzz 3000 骞插噣銆?
+### 鐪熷疄鐜 case1/2 鐨勫墿浣欐牴鍥狅紙宸插畾浣嶏級
+
+鐪熷疄 stuck 椤规槸 `proj0 (Nat.brecOn.go motive n case)`锛岃€?`Nat.brecOn.go` 鏄?*鏈?body 鐨?def**銆?Lean 鍐呮牳璇箟锛歱roj 褰掔害鍓嶅厛瀵?**struct 姹?whnf**锛坄reduce_proj` 閲?`expr c = whnf(c)`锛夛紝
+鍗冲厛 delta/beta 鎺?`Nat.brecOn.go` 鐩村埌鍑虹幇鏋勯€犲瓙锛涙垜浠洰鍓?projT 鍙湅 struct 澶撮儴涓€灞傜殑 const锛?鍙戠幇涓嶆槸 ctor 灏辩洿鎺?nocopy锛?*浠庝笉 whnf struct** 鈫?姘歌繙鍗′綇銆?
+### 涓嬩竴杞紙瀹炵幇鏂规锛?
+鍦?projT 閲屽 struct 鍋氥€屽唴閮?whnf銆嶏細闇€瑕佸鐞嗛噸鍏ワ紙whnf 鐨?whnfBase/whnfLen 鏄叏灞€锛夈€?鏂规锛氭妸 struct 鐨?whnf 鎻愬埌 **whnf 椹卞姩灞?*锛?
+1. 鏍规槸 proj 鏃讹紝鍏堜繚瀛?struct 鍋忕Щ锛?2. 鐢ㄣ€屽悓涓€ whnf 寰幆 + 瀛愮紦鍐层€嶉€掑綊鎴栬凯浠ｅ湴瀵?struct 褰掔害锛?3. 寰楀埌 struct_whnf 鍚庡啀鍒?ctor锛堟槸鍒欏彇瀛楁锛屽惁鍒欒繑鍥?proj(struct_whnf)锛夈€?
+### 鐘舵€?
+- 鍚堟垚鍏ㄧ豢锛?600/1600 + fuzz + 43 shape锛?- 鐪熷疄鐜 1/3锛涘墿浣欐牴鍥犳槑纭紙proj 闇€瑕佸厛 whnf struct锛?

@@ -1356,7 +1356,7 @@ public static class Runner {
       for (int k = 0; k < (int)len; k++) outb[k] = (byte)((int)(bf((ulong)((k << 1) | 1))) >> 1);
       var sb = new StringBuilder();
       sb.Append("fuel=" + fuel + " len=" + len + " root=" + r3 + "\n");
-      for (int t = 0; t + 32 <= (int)len && t < 40 * 32; t += 32)
+      for (int t = 0; t + 32 <= (int)len && t < 80 * 32; t += 32)
         sb.Append("  n" + t + ": tag=" + Rd8(outb, t) + " a=" + Rd8(outb, t + 8) + " b=" + Rd8(outb, t + 16) + " c=" + Rd8(outb, t + 24) + "\n");
       System.IO.File.AppendAllText(prog, sb.ToString());
     }
