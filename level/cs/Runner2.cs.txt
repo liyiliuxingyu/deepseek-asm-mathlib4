@@ -130,6 +130,13 @@ public static class REF {
       }
       if (h.Tag == 4 && h.A == 50 && sp.Count >= 3) { kind = 1; return E.App(E.App(sp[0], sp[1]), E.Lit(5)); }
       if (h.Tag == 4 && h.A == 60 && sp.Count >= 2) { kind = 1; return E.Lit(7); }
+      if (h.Tag == 4 && h.A == 70 && sp.Count >= 4) {
+        var pa = new E(11); pa.A = 40; pa.B = 0;
+        pa.Kids = new E[] { E.App(E.App(E.App(E.Const(90), sp[0]), sp[1]), sp[2]) };
+        E r7 = pa;
+        for (int q = 3; q < sp.Count - 1; q++) r7 = E.App(r7, sp[q]);
+        kind = 1; return r7;
+      }
       // 逐字镜像 asm iota（守卫、取参顺序、extras）
       if (h.Tag == 4 && h.A == 5) {
         int rn5 = 1, rm5 = 2, mj5 = 3, argN5 = sp.Count - 1;
@@ -386,10 +393,26 @@ public static class Runner {
     int lamB = pos; pos = ENC.Node(d, pos, 6, t3, prj, 0);
     // def 节点：tag40, +8 name, +16 root, +24 next
     int defB = pos; pos = ENC.Node(d, pos, 40, 60, lamB, 0);
+    // def 70：lam m n c => proj0 (((c90 m) n) c)
+    int t7, m7, n7, c7, g7, g1, g2, g3, prj7, lam7a, lam7b, lam7c, def70;
+    ENC.Encode(d, ref pos, E.Const(3), out t7);
+    ENC.Encode(d, ref pos, E.Bvar(2), out m7);
+    ENC.Encode(d, ref pos, E.Bvar(1), out n7);
+    ENC.Encode(d, ref pos, E.Bvar(0), out c7);
+    ENC.Encode(d, ref pos, E.Const(90), out g7);
+    g1 = pos; pos = ENC.Node(d, pos, 5, g7, m7, 0);
+    g2 = pos; pos = ENC.Node(d, pos, 5, g1, n7, 0);
+    g3 = pos; pos = ENC.Node(d, pos, 5, g2, c7, 0);
+    prj7 = pos; pos = ENC.Node(d, pos, 11, 40, 0, g3);
+    lam7c = pos; pos = ENC.Node(d, pos, 6, t7, prj7, 0);
+    lam7b = pos; pos = ENC.Node(d, pos, 6, t7, lam7c, 0);
+    lam7a = pos; pos = ENC.Node(d, pos, 6, t7, lam7b, 0);
+    def70 = pos; pos = ENC.Node(d, pos, 40, 70, lam7a, 0);
     int defA = pos; pos = ENC.Node(d, pos, 40, 50, lam2, defB);
     pos = ENC.Node(d, pos, 60, body, ctor1, rec);
     // 首个 def（name=1）的 next 指向 defA
     SetQ(d, body + 24, defA);
+    SetQ(d, defB + 24, def70);
     return pos;
   }
   static byte[] Build(E e, out int root) {
@@ -1288,6 +1311,8 @@ public static class Runner {
       E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.App(E.Const(9), E.Bvar(2)), E.Bvar(1)), E.Bvar(0))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
       E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.App(E.Const(9), E.Bvar(2)), E.Bvar(1)), E.Bvar(0))))), E.Lit(1)), E.Lit(2)), E.Lit(3)),
       E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.Const(9), E.Bvar(1)), E.Bvar(0)))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.App(E.App(E.App(E.App(E.Const(70), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.App(E.App(E.App(E.Const(70), E.Lit(1)), E.Lit(2)), E.Lit(3)),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {
@@ -1313,6 +1338,8 @@ public static class Runner {
     E e;
     if (idx == 34) e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.Const(21));
     else if (idx == 35) e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.App(E.Const(22), E.Lit(9)));
+    else if (idx == 41) e = E.App(E.App(E.App(E.App(E.Const(70), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4));
+    else if (idx == 42) e = E.App(E.App(E.App(E.Const(70), E.Lit(1)), E.Lit(2)), E.Lit(3));
     else e = E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Const(21));
     int root; byte[] d = Build(e, out root);
     int tbl = d.Length - 32;
