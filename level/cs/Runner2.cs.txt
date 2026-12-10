@@ -954,6 +954,14 @@ public static class Runner {
             rgs.Append("[" + (long)(ri((ulong)(((kk * 8 + 1) << 1) | 1)) >> 1) + ":" + (long)(ri((ulong)(((kk * 8 + 2) << 1) | 1)) >> 1) + ">r" + (long)(ri((ulong)(((kk * 8 + 5) << 1) | 1)) >> 1) + "] ");
           sb.AppendLine("  trace case" + ci + " fuel=" + fuel + " len=" + l3 + " root=" + r3 + " tags=" + ts);
           sb.AppendLine("    ring: " + rgs);
+          if (fuel <= 4) {
+            byte[] ob = new byte[l3];
+            for (int kk = 0; kk < (int)l3; kk++) ob[kk] = (byte)((int)(bf((ulong)((kk << 1) | 1))) >> 1);
+            var nb = new StringBuilder();
+            for (int t = 0; t + 32 <= (int)l3 && t < 40 * 32; t += 32)
+              nb.Append("      n" + t + ": tag=" + Rd8(ob, t) + " a=" + Rd8(ob, t + 8) + " b=" + Rd8(ob, t + 16) + " c=" + Rd8(ob, t + 24) + "\n");
+            sb.Append(nb.ToString());
+          }
           if (fuel == 5) {
             byte[] ob = new byte[l3];
             for (int kk = 0; kk < (int)l3; kk++) ob[kk] = (byte)((int)(bf((ulong)((kk << 1) | 1))) >> 1);
@@ -1276,6 +1284,10 @@ public static class Runner {
       E.App(E.App(E.App(E.App(E.Const(5), E.Lit(3)), E.Lit(4)), E.Lit(8)), E.App(E.Const(22), E.Lit(9))),
       E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Const(21)),
       E.App(E.App(E.App(E.App(E.Const(5), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.App(E.Const(22), E.Lit(2))),
+      // 额外实参（实参比 lambda binder 多）
+      E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.App(E.Const(9), E.Bvar(2)), E.Bvar(1)), E.Bvar(0))))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
+      E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.App(E.Const(9), E.Bvar(2)), E.Bvar(1)), E.Bvar(0))))), E.Lit(1)), E.Lit(2)), E.Lit(3)),
+      E.App(E.App(E.App(E.App(E.Lam(E.Const(3), E.Lam(E.Const(3), E.App(E.App(E.Const(9), E.Bvar(1)), E.Bvar(0)))), E.Lit(1)), E.Lit(2)), E.Lit(3)), E.Lit(4)),
     };
     var sb = new StringBuilder();
     for (int i = 0; i < es.Length; i++) {

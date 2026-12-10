@@ -1260,3 +1260,19 @@ ctor22(1 瀛楁): 缁撴灉 = App(sp[cp+nM+nm-1], ms[cp])   (ms 搴旂敤鍒�
 
 ### 涓嬩竴杞?
 鐪熷疄鐜 case1/2 浠?BAD锛坄Nat.add (succ zero) 3` / `Nat.mul (succ zero) 5`锛夈€?鐜板湪 findRec 涓庨浂瀛楁 major 閮戒慨浜嗭紝閲嶈窇 EnvGo 閫?fuel 杩借釜锛岀湅鏄惁浠嶅湪 brecOn.go/proj 澶勫崱浣忋€?
+
+## 60. 琛ュ厖銆屽疄鍙傚浜?lambda binder銆嶇殑鍚堟垚鐢ㄤ緥锛涚湡瀹炵幆澧冮€愭鏍戝垎鏋愯繘琛屼腑
+
+鏂板 shape 38鈥?0锛? binder + 4 args銆?+3銆?+4锛夛細鍏ㄩ儴閫氳繃 鉁擄紝璇存槑 betaRev 瀵归澶栧疄鍙傛病闂銆?
+### 鐪熷疄鐜 case1 鐨勯€?fuel 鏍戯紙宸插鍑猴紝鑺傜偣绾э級
+
+```
+fuel=1: root = App(App(Nat.add_body_copy, succ 0), 3)        <- delta 姝ｇ‘
+fuel=2: 缁撴瀯涓嚭鐜?lam 鍖呰９ + brecOn ... 锛岄渶瑕佹洿澶ц妭鐐圭獥鍙ｇ‘璁?fuel=5: stuck = App(proj0(PProd) (App(App(App(Nat.brecOn.go, lam), 3), Nat.add._f)), succ 0)
+```
+
+浠?fuel=5 鐨?stuck 椤圭湅锛歚Nat.brecOn` 灞曞紑鎴?`proj0 (Nat.brecOn.go motive n case)` 鏃讹紝
+绗簩涓弬鏁版湰搴旀槸 `succ 0` 浣嗘嬁鍒颁簡 `3`锛岃€?`succ 0` 璺戝埌浜嗙粨鏋滃闈?鈥斺€?**澶氫綑瀹炲弬锛? 涓疄鍙傚 3 涓?binder锛夊湪 delta+beta 缁勫悎涓嬪彂鐢熼敊浣?*銆?
+浣嗗悎鎴?shape 38鈥?0 鏈兘澶嶇幇锛岃鏄庤繕宸竴涓潯浠讹紙鐪熷疄 brecOn 鐨?body 閲?proj0 鍖呭湪鏈€澶栧眰锛?涓旂 4 涓疄鍙傛槸鏈€鍚庣殑鍙傛暟锛夈€?
+### 涓嬩竴杞?
+1. 鎶?EnvGo 閫?fuel 鑺傜偣 dump 涓婇檺鍔犲ぇ鍒?60 涓妭鐐癸紝瀹屾暣瑙ｇ爜 fuel=2/3/4锛?2. 鏋勯€犳洿璐磋繎鐨勫悎鎴愮敤渚嬶細def 浣撲负 `proj0 (App(App(App(f, bvar2), bvar1), bvar0))`锛坧roj 鍖呭湪 App 澶栵級锛?   鐢?4 涓疄鍙傝皟鐢紝鐪嬫槸鍚﹀鐜伴敊浣嶃€?
