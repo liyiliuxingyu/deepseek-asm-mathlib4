@@ -1347,3 +1347,22 @@ fuzz               n=3000 crashes=0 bad=0
 
 1. 鐪熷疄鐜 whnf 宸垎涓?0锛氱洰鍓?1/3锛圢at.add(succ 0) 3 涓?Nat.mul(succ 0) 5 浠嶅け璐ワ級锛?2. 浠?Lean 渚у疄鐜颁负 oracle 鐨勫樊鍒嗭細鐩墠鍚堟垚宸垎鍙傜収鐨勬槸椤圭洰鍐?C# 鍙傜収瀹炵幇锛?   灏氭湭鎶?Lean whnf 缁撴灉浣滀负鐩存帴 oracle锛?3. 閫忔槑搴︼紙reducible/instances/semireducible锛夋湭瀹炵幇锛?4. approx 娣卞害銆乥inder alpha锛堣妭鐐规棤 name 瀛楁锛夈€乽niverse levels 璇箟鍧囨湭瀹炵幇锛?5. is_def_eq 浠嶆槸绠€鍖栧疄鐜帮紙whnf 鍚庣粨鏋勬瘮杈冿級锛屾湭瑕嗙洊 Lean 鐨勮繜婊?鎹峰緞/缁撴瀯鍖栨瘮杈冦€?
 鍥犳鐩爣**涓嶈兘鏍囪涓哄畬鎴?*锛岀户缁繚鎸?active銆?
+
+## 64. 鏈€缁堝洖褰掑揩鐓э紙绗?60 杞紝瀹炴祴锛?
+```
+ShapeTest          cases=43 mismatch=0
+whnf 宸垎          8 seeds x 200 = 1600/1600
+is_def_eq 宸垎     200/200
+lazy is_def_eq     200/200
+fuzz               n=3000 crashes=0 bad=0
+鐪熷疄鐜 EnvGo     case0 OK锛圢at.add 2 3 -> 5锛夛紱case1/2 BAD
+```
+
+### 缁撹锛堣瘹瀹烇級
+
+鏈樁娈电殑**鍚堟垚璇枡宸垎宸茬粡 0 澶遍厤**锛屽苟涓?whnf 鍐呮牳鍏峰鐪熷疄琛?鐪熷疄 Expr 杈撳叆銆?娣卞害鎰熺煡鏇挎崲涓?lift銆乲ernel 椋庢牸 iota銆佺湡瀹?Nat 鍐呭缓褰掔害绛夎兘鍔涳紱
+浣嗙洰鏍囪姹傜殑銆岀湡瀹炵幆澧?0 澶遍厤 + 閫忔槑搴?approx/alpha/universe levels + Lean oracle 宸垎銆?浠嶆湭杈炬垚锛堣瑙佺 63 鑺傚畬鎴愬害璇勪及锛夛紝鍥犳鐩爣淇濇寔 active锛屼笉鑳芥爣璁板畬鎴愩€?
+### 鍚庣画寤鸿璺嚎锛堟寜浼樺厛绾э級
+
+1. 鐪熷疄鐜鍗＄偣锛歚Nat.brecOn.go` 灞曞紑閾句笂鐨勫弬鏁伴厤瀵归敊璇紙闇€瑕?proj-head 搴旂敤涓庡祵濂?whnf 鐨勯┍鍔ㄧ骇瀹炵幇锛?   鎶?whnf 鐨?buffer 鍙岀紦鍐?閲嶅叆璁捐琛ヤ笂锛夛紱
+2. 鎶?Lean 渚?`whnf` 缁撴灉鎺ユ垚鐩存帴 oracle锛堝鍑?CASE 鏈熸湜鍊?鈫?绔埌绔鎷嶏級锛屾浛鎹㈤」鐩唴 C# 鍙傜収锛?3. 鍐嶅疄鐜伴€忔槑搴﹀紑鍏炽€乤pprox 娣卞害銆乥inder alpha锛圗xpr 鑺傜偣鍔?name 瀛楁锛夈€乽niverse levels 姣旇緝锛?4. 鏈€鍚庢墿鍏?is_def_eq_core锛堣繜婊?鎹峰緞/缁撴瀯鍖栨瘮杈冿級銆?
